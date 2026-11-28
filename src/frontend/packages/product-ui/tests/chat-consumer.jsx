@@ -145,7 +145,8 @@ function SessionConsumer() {
           provider: speechProvider,
           elevenLabsModelId:
             speechProvider === "elevenlabs" ? speechModel : null,
-          finalizedServerAudio: speechProvider === "gemini",
+          finalizedServerAudio:
+            speechProvider === "gemini" || speechProvider === "audiocpp",
         }
       : undefined,
     effects: {

@@ -13,8 +13,9 @@ import { buildGeminiChatTtsDispatchOptions } from "./gemini-chat-tts-dispatch";
 /**
  * The chat request's TTS options for the voice that speaks the reply, or
  * `undefined` when speech is off (`provider` is `null`). The server speaks
- * ElevenLabs and Gemini replies itself; Pocket TTS and browser speech only
- * name themselves, so the prompt keeps their replies speakable.
+ * ElevenLabs, Gemini and audio.cpp replies itself (audio.cpp with the model and
+ * voice the Anima's settings name); Pocket TTS and browser speech only name
+ * themselves, so the prompt keeps their replies speakable.
  */
 export function chatTtsDispatchOptions({
   provider,
@@ -37,6 +38,16 @@ export function chatTtsDispatchOptions({
         tts: buildGeminiChatTtsDispatchOptions({
           modelId: geminiModelId ?? DEFAULT_GEMINI_TTS_MODEL_ID,
         }),
+      };
+    case "audiocpp":
+      return {
+        tts: {
+          enabled: true,
+          provider: "audiocpp",
+          transport: "auto",
+          language_code: null,
+          finalized_chunking: "sentence",
+        },
       };
     case "pocket_tts":
     case "browser":

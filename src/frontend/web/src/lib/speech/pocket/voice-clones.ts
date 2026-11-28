@@ -59,21 +59,24 @@ function validateSize(file: Blob) {
   }
 }
 
-/** Encode once while retaining the full original, including audio beyond encoder trimming. */
-export async function prepareVoiceClone(
-  apiClient: Client,
-  {
-    name = "",
-    file,
-    operationId = crypto.randomUUID(),
-    encoder,
-  }: {
-    name?: string;
-    file: File;
-    operationId?: string;
-    encoder?: PocketVoiceEncoderOptions;
-  },
-): Promise<PreparedVoiceClone> {
+/** A new clone's name, identity and the stored name of its original recording. */
+export type VoiceCloneIdentity = {
+  displayName: string;
+  id: string;
+  entryName: string;
+  /** `original.<extension>`, the recording kept as the clone's `source_sample`. */
+  originalPath: string;
+};
+
+/**
+ * Name and identify a new clone of any codec, after checking that its
+ * recording is a WAV, MP3 or Ogg file within the size limit. A blank name
+ * takes the recording's.
+ */
+export function voiceCloneIdentity(
+  name: string,
+  file: File,
+): VoiceCloneIdentity {
   const displayName = name.trim()
     ? voiceCloneName(name)
     : voiceCloneNameFromFile(file.name);
@@ -91,15 +94,41 @@ export async function prepareVoiceClone(
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "")
       .slice(0, 72) || "voice";
+  return {
+    displayName,
+    id,
+    entryName: `${stem}-${id}`,
+    originalPath: `original.${extension}`,
+  };
+}
+
+/** Encode once while retaining the full original, including audio beyond encoder trimming. */
+export async function prepareVoiceClone(
+  apiClient: Client,
+  {
+    name = "",
+    file,
+    operationId = crypto.randomUUID(),
+    encoder,
+  }: {
+    name?: string;
+    file: File;
+    operationId?: string;
+    encoder?: PocketVoiceEncoderOptions;
+  },
+): Promise<PreparedVoiceClone> {
+  const { displayName, id, entryName, originalPath } = voiceCloneIdentity(
+    name,
+    file,
+  );
   const encoded = await buildPocketVoiceCatalogFile(apiClient, {
     animaName: displayName,
     sources: [{ voiceName: "neutral", file }],
     ...(encoder ? { encoder } : {}),
   });
   validateSize(encoded);
-  const originalPath = `original.${extension}`;
   return {
-    entryName: `${stem}-${id}`,
+    entryName,
     operationId,
     descriptor: {
       schema_version: 1,

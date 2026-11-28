@@ -319,6 +319,14 @@ class AudiocppSpeechPort(Protocol):
     The turn resolves the Anima's voice and passes it whole.
     """
 
+    async def check_server(self) -> None:
+        """Refuse with ``audiocpp_server_not_set`` while no server is saved.
+
+        A reply asks this before reading the Anima's own setting, so a missing
+        server is the reason it gives (R7).
+        """
+        ...
+
     async def prepare_finalized(
         self,
         principal: RequestPrincipal,

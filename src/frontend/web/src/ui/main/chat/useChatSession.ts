@@ -16,8 +16,10 @@ import { useAvatarLipSyncBridgeStore } from "@/stores/avatar-lipsync-bridge-stor
 import { useTtsPlayback } from "@/hooks/useTtsPlayback";
 import { createLogger } from "@/lib/logger";
 import {
+  isFinalizedServerProvider,
   resolvePreferredTtsProvider,
   toTtsProvider,
+  ttsProviderOffers,
 } from "@/lib/speech/tts-provider";
 import {
   DEFAULT_ELEVENLABS_TTS_MODEL_ID,
@@ -42,6 +44,7 @@ const VISEME_SYNC_PROVIDERS = new Set([
   "pocket_tts",
   "elevenlabs",
   "gemini",
+  "audiocpp",
   "browser",
 ]);
 
@@ -321,13 +324,13 @@ export function useChatSession(args: UseChatSessionArgs) {
     ],
   );
   const ttsEnabled = effectivePreferences.speech?.tts_enabled === true;
-  // Gemini speaks only where the composition offers it.
-  const geminiTtsOffered = runtimeCapabilities.data?.gemini_tts != null;
+  // Gemini and audio.cpp speak only where the composition offers them.
+  const ttsOffers = ttsProviderOffers(runtimeCapabilities.data);
   const ttsProvider = ttsEnabled
     ? resolvePreferredTtsProvider({
         savedProvider: toTtsProvider(effectivePreferences.speech?.tts_provider),
         platform,
-        offers: { gemini: geminiTtsOffered },
+        offers: ttsOffers,
       }).provider
     : null;
   const elevenLabsModelId =
@@ -363,7 +366,8 @@ export function useChatSession(args: UseChatSessionArgs) {
     onSpeechText: handleTtsSpeechText,
     onSpeechTiming: appendProviderSpeechTiming,
     getPocketVoiceSelectionContext,
-    geminiTtsOffered,
+    geminiTtsOffered: ttsOffers.gemini === true,
+    audiocppTtsOffered: ttsOffers.audiocpp === true,
     getSpeechVoiceSelectionContext: (runId) => {
       const context = getPocketVoiceSelectionContext(runId);
       if (!context) return null;
@@ -413,8 +417,8 @@ export function useChatSession(args: UseChatSessionArgs) {
     enabled: ttsEnabled,
     provider: ttsProvider,
     elevenLabsModelId,
-    // Only Gemini pushes finalized audio; ElevenLabs speaks in realtime.
-    finalizedServerAudio: ttsProvider === "gemini",
+    // Gemini and audio.cpp push finalized audio; ElevenLabs speaks in realtime.
+    finalizedServerAudio: isFinalizedServerProvider(ttsProvider),
     dispatchOptions: chatTtsDispatchOptions({
       provider: ttsProvider,
       elevenLabsModelId,

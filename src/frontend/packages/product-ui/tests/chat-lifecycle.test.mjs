@@ -953,6 +953,63 @@ test("a Gemini speech error ends the run's speech without Pocket TTS", async (t)
   assert.deepEqual(speech.finalizedAudio, []);
 });
 
+test("audio.cpp audio the server pushes reaches the finalized playback adapter", async (t) => {
+  const { page, runId } = await speechTurn(t, { provider: "audiocpp" });
+  const speech = await streamSpeechTurn(page, runId, [
+    {
+      text: "Hi there.",
+      response_part: "speech",
+      is_delta: true,
+      part_index: 0,
+    },
+    {
+      type: "tts.audio",
+      provider: "audiocpp",
+      model_id: "qwen3",
+      output_format: "pcm_44100",
+      audio_base64: "AAA=",
+    },
+    {
+      type: "tts.done",
+      provider: "audiocpp",
+      model_id: "qwen3",
+      output_format: "pcm_44100",
+    },
+    { chat_id: "chat-fixture" },
+  ]);
+  assert.deepEqual(speech.finalizedAudio, [{ runId, provider: "audiocpp" }]);
+  assert.deepEqual(speech.finalizedCompletions, [runId]);
+  assert.deepEqual(speech.failures, []);
+});
+
+test("an audio.cpp speech error ends the run's speech with its code, without Pocket TTS", async (t) => {
+  const { page, runId } = await speechTurn(t, { provider: "audiocpp" });
+  const speech = await streamSpeechTurn(page, runId, [
+    {
+      text: "Hi there.",
+      response_part: "speech",
+      is_delta: true,
+      part_index: 0,
+    },
+    {
+      type: "tts.error",
+      provider: "audiocpp",
+      model_id: "qwen3",
+      output_format: "pcm_24000",
+      code: "audiocpp_server_unreachable",
+      error: "audio.cpp text-to-speech failed.",
+    },
+    { chat_id: "chat-fixture" },
+  ]);
+  assert.deepEqual(speech.fallbacks, []);
+  assert.deepEqual(
+    speech.failures.map(({ runId, error }) => [runId, error.code]),
+    [[runId, "audiocpp_server_unreachable"]],
+  );
+  assert.deepEqual(speech.finalizedAudio, []);
+  assert.match(await page.textContent("main"), /Hi there\./);
+});
+
 test("a Gemini speech decline never moves the reply to Pocket TTS and keeps its text", async (t) => {
   const { page, runId } = await speechTurn(t, {
     provider: "gemini",

@@ -77,7 +77,10 @@ Ownership and boundaries:
 - [x] Phase 3: The audio.cpp voice on the finalized-speech path (backend).
       Done 2026-11-28 (high risk; Code Review #3 passed after two repair
       rounds; its non-blocking revisions go to the final integration review).
-- [ ] Phase 4: The audio.cpp voice in the app (frontend and desktop vault).
+- [x] Phase 4: The audio.cpp voice in the app (frontend and desktop vault).
+      Done 2026-11-28 (high risk). Code Review #3, the last round, found one
+      blocker, a missing method on a test fake; it was fixed and checked, and
+      the owner accepted the fix without another recheck.
 - [ ] Phase 5: Pocket through the server, with browser fallback (needs G1).
 - [ ] Phase 6: Guidance, documentation and ADR.
 - [ ] Final integration review, then the full pre-push suite (after asking
@@ -1272,6 +1275,258 @@ narrow width.
 
 Completion: the owner-visible flow works end to end on the task stack. Review
 passes.
+
+#### Phase 4 results (2026-11-28)
+
+Starting source `0278651c1` (Phase 3). Implemented as planned, except where
+noted:
+
+- **Provider.** `audiocpp` is a `TtsProviderPreference`, supported with Web
+  Audio alone and never chosen automatically. `ttsProviderOffers` offers it
+  wherever the composition reports `audiocpp_tts`, server set or not. So a
+  saved choice is spoken by no other voice: with no server set, or a stopped
+  one, the reply says why (`audiocpp_server_not_set`, `…_unreachable`; R7,
+  D6). An Anima chooses it only while a server is set (R3).
+  **Deviation (P14):** the server form lives under the provider's tab in App
+  Settings → Voice, so App Settings lists `audiocpp` before a server is set,
+  and resolving the saved choice with the same offers means it never writes
+  another provider over a saved `audiocpp`.
+  **Deviation (step 2):** a per-run playback mode waits for Phase 5, whose
+  fallback needs it. Phase 4 routes each event by the provider resolved for
+  its run, as Gemini did.
+- **Playback.** `useFinalizedTtsRuntime` plays each chunk at the rate its
+  `output_format` names, decodes little-endian with a carried odd byte, tags
+  the PCM tap with the run's provider and fails with the frame's code, so the
+  warning is worded from `errors:audiocpp`. `useTtsPlayback` prepares
+  finalized runs per provider and gives lip-sync the tagless text
+  (`createTaglessSpeechText` in product-ui). `audiocpp` joins the lip-sync
+  provider sets, the capture files, the product-ui speech policy union and the
+  chat session's finalized-audio choice.
+- **Server settings.** `ui/settings/audiocpp/` holds the section: address,
+  status and version, token state, the no-token warning, Forget server, the
+  model list with family facts and D17's language notice, and the guide link
+  to "Run an audio.cpp server" in `local-models.md`, which Phase 6 writes.
+  The desktop token field writes
+  `ANIMAMA_CONNECTION_AUDIOCPP_API_KEY` with the saved address's origin through
+  `applyCredentialChanges`; Forget server also removes it. **Refinement
+  (R1):** the warning appears only when the server listed its models without
+  a token. A server built with `bearer_auth` answers `/health` without one and
+  refuses the model list, which shows as `audiocpp_unauthorized` ("requires a
+  token that matches its own"). Family names that already carry their variant
+  (BreezeTTS 2, Ming 3.0 TTS 0.5B) are not repeated.
+- **Anima voice section.** `AudiocppVoiceSection` offers the server's models,
+  the model's own voice, its built-in voices and, for a cloning model, the
+  owner's audio.cpp clones (a model that needs a transcript lists clones
+  without one as unavailable), with D17's language notice; the notice is
+  given only for families that list language tags. Choosing a clone equips it
+  first; a switch to another model keeps a clone choice only where that model
+  clones and has the transcript it needs. The owner's audio.cpp clones are
+  listed for deletion through the shared confirmation. The clone form reuses
+  Pocket cloning's name field, upload control, strings, identity and file
+  checks (`voiceCloneIdentity`), and writes a 24 kHz mono WAV reference of at
+  most 15 s plus the optional transcript. `useVoiceClones` filters by codec.
+  Switching provider, or equipping an audio.cpp clone over a Pocket one, asks
+  first. **Deviation:** the Pocket model choice waits for
+  Phase 5, since G1 may change that phase.
+- **Errors, strings, contracts.** The `errors:audiocpp` area and
+  `userVisibleCodes.json` word every code the section and replies show; all
+  strings are in five locales and `audio.cpp` is a kept term. Hosted admission
+  refuses `audiocpp_tts` (`contracts/hosted-web.md` row); product-ui is 0.24.0
+  because its declarations changed. The desktop test pins the vault's
+  delivery of the token with its origin in `tests/runtime-state.test.ts`: the
+  IPC layer already admits any managed connection name by pattern. The model
+  list's `clone` flag now uses the reply's rule (`takes_clones`), so a
+  VoiceDesign variant is offered no clones.
+
+Manual check (2026-11-28) on task stack `animama-audiocpp` (development mode,
+`http://localhost:9100`), driven with headless Chromium at 1440×900 because
+the session's browser pane was hidden. The upstream v0.9.6 release served
+Kokoro, Ming 3.0 TTS 0.5B and Pocket on loopback, reached through
+`host.docker.internal`:
+
+- App Settings → Voice listed audio.cpp before a server was set. Saving the
+  address showed "Connected to audio.cpp 0.9.6.", the self-host token text,
+  the no-token warning and both non-Pocket models with their facts.
+- Annie's Voices section saved Kokoro with one of its 54 built-in voices, then
+  Ming with its own voice, then a clone saved from a 6 s local recording.
+- Spoken turns: Kokoro sent eight `pcm_24000` frames and the browser played
+  1.6 s tagged `audiocpp`; Ming played 6.6 s at 44.1 kHz over two parts; the
+  clone played 1.3 s at 44.1 kHz with no error. With the server stopped, the
+  turn got one `audiocpp_server_unreachable` frame and the toast "The audio.cpp
+  server could not be reached. Check that it is running at the saved address."
+- The Phase 1 `bearer_auth` build (Pocket only) with no token set showed the
+  token refusal and no open-server warning.
+- At 390×844 the settings section and the Anima section laid out without
+  clipping; only the existing scrollable section list extends past the dialog.
+
+Not checked here: the desktop token field in a real Electron window and how
+the clone sounds; component tests cover the field, and G2 covers both.
+
+Phase 4 check record (worktree `stoic-hypatia-5417de`, tree
+`2daafefb579def24a5e90633971d4b97255b4332`: `0278651c1` plus the Phase 4
+changes after Code Review #3's fix, with this plan file at its `0278651c1`
+content). Rows marked ‡ ran on `290eefc4`, which differs only by that fix to a
+backend test fake; rows marked † ran on `305e025e` and are unaffected by the
+changes since, which touch the audio.cpp section, its tests and the backend
+speech port:
+
+| Command | Directory | Result |
+|---|---|---|
+| `pnpm -s verify` ‡ (heavy slot) | `src/frontend` | Passed: 744 test files, 7164 tests (2 skipped), lint, types and build |
+| `pnpm -s i18n:check`; `pnpm -s openapi-ts:check` ‡ | `src/frontend` | Passed; Generated SDK is current (17 files) |
+| `pnpm -s prettier:check` ‡ | `src/frontend` | Passed |
+| `uv run --no-sync mypy src/backend/animama tests` (heavy slot) | root | No issues in 992 files |
+| `uv run --no-sync pytest -q` on `test_audiocpp_tts`, `_server`, `_families`, `_client`, `_voice_content`, `test_audio_tags`, `test_anima_chat_sse`, `test_chat_sse_golden`, `test_product_http_chat_turns`, `test_openapi_export` (heavy slot) | root | 506 passed |
+| `uv run --no-sync ruff check`; `ruff format --check src/backend/animama tests` | root | Passed |
+| `python3 scripts/public-release/check_source.py` ‡ | root | Every tracked file covered once |
+| `node --test --test-concurrency=1 scripts/voice-clone-library.browser.test.mjs scripts/hosted-composition.browser.test.mjs` ‡ (heavy slot, run alone) | `src/frontend/web` | 34 passed. Two hosted sign-out cases timed out at 30 s in two earlier runs made while another heavy job ran; the hosted spec alone passed three times (29 each) |
+| `pnpm desktop:test` † (without `-s`, whose silence reaches the packaging probe's nested pnpm) | `src/frontend` | 683 passed, 14 skipped |
+| `pnpm -s --filter @animama/product-ui test`, on `3f8c215a`; no product-ui source changed since | `src/frontend` | 52 passed |
+| Mutation probes: either codec confirmation, the Anima menu's server check, the router's clone flag, the server check before the Anima's model | `src/frontend/web`, root | Each fails one test |
+| The manual check above, plus after the revisions: forgetting the server (the next reply's toast said no server is set; nothing else spoke), the Anima section's reason without a model request, and deleting a clone through the new list (an in-use clone is refused with the Anima named) | `.animama-drafts/audiocpp-phase4` | As described |
+
+Unrun: the full pre-push suite (P17), a real Electron window and listening
+(G2).
+
+#### Code Review #1 Findings
+
+Independent `sdlc-reviewer`, high-risk tier, initial review, on code tree
+`3f8c215a` (the full tree with plan edits, `48019c85`, was unchanged after
+it). It reran the affected checks: `pnpm -s verify` (7153 tests),
+`openapi-ts:check`, product-ui (52), `desktop:test` (683 passed without `-s`),
+the two browser specs (34), `packages:check`, the audio-tag tests (132) and the
+licence check.
+
+- **P4-R1-F1 (blocking, R7, D6):** with no server set, a saved audio.cpp
+  choice was spoken by another provider, usually ElevenLabs, while App
+  Settings still showed audio.cpp; the backend's `audiocpp_server_not_set`
+  notice could never appear. The record's "(spec R1)" justification was
+  wrong, and the playback tests' resolver mock hid it.
+- **P4-R1-F2 (blocking, D17):** the language notice warned under every
+  locale for the ten families whose lists hold descriptions, such as "auto",
+  "80+ languages" or language names.
+- **P4-R1-F3 (blocking, step 5, R5):** audio.cpp clones could not be deleted
+  anywhere; the only Voice delete sat in the Pocket section.
+- **P4-R1-F4:** a model switch kept a clone choice that the new model's
+  transcript rule refuses.
+- **P4-R1-F5:** the model list reported `clone` by family, so Qwen3-TTS 1.7B
+  VoiceDesign was offered clones that every reply refuses.
+- **P4-R1-F6:** the section's selects dropped rejections (a dismissed
+  confirmation, a failed save) as unhandled.
+- **P4-R1-F7:** no tests for the codec confirmations' confirm and cancel paths,
+  the provider-switch question, App Settings' offers or the clone form's save.
+- **P4-R1-F8:** a failed voice list said nothing.
+- **P4-R1-F9:** clone preparation repeated Pocket's identity and file checks,
+  and the decoder resampled the whole recording before trimming it.
+- **P4-R1-F10:** the codec confirmation returned focus nowhere, and the
+  memory figure was not formatted for the locale.
+- **P4-R1-F11:** records and docs: `gemini-tts.md` still described Gemini
+  as the only pushed-audio provider at 24 kHz; step 2's per-run mode was not
+  recorded as deferred; P14's language notice was missing from App Settings;
+  the desktop test failure needed its cause.
+
+The reviewer judged the other deviations sound and found nothing in the token
+boundary, hosted refusal, version, playback, query keys, i18n, licences or
+generated code.
+
+#### Code Review #1 Revisions
+
+All findings were verified and accepted.
+
+- **F1:** `ttsProviderOffers` offers audio.cpp wherever the composition
+  reports it, so a reply with no server set says why; `ttsSettingsOffers` is
+  gone. The Anima menu offers it only while a server is set (R3), and an Anima
+  already on it keeps its section, which shows the reason. A resolver test
+  pins the no-substitution rule with the real resolver; the Voice section test
+  fails if the menu ignores the server.
+- **F2:** the notice is given only when every listed entry is a language tag;
+  a test covers the five kinds of description.
+- **F3:** the audio.cpp section lists the owner's clones with a delete button
+  that opens the shared confirmation, now one dialog for both clone kinds;
+  focus returns to the button, or to the model picker after a delete.
+- **F4:** a switch keeps a clone choice only where the model clones and the
+  transcript rule allows it, with a test.
+- **F5:** `takes_clones` (`server/audiocpp.py`) is the one rule for the model
+  list's `clone` flag, the listed voices and a reply's reference; the
+  VoiceDesign test asserts `clone: false` and fails with the old rule.
+- **F6:** the selects catch rejections; the parent already reports a failed
+  save, and a dismissed confirmation is no failure.
+- **F7:** `VoiceLoadoutSection.audiocpp.test.tsx` now renders interactively:
+  equipping over a Pocket clone (cancel keeps it, confirm equips), switching
+  to Pocket (the clone is removed before the provider is saved) and the shared
+  delete. Removing either confirmation, or the menu's server check, fails one
+  test each. The clone form's save and failure paths have tests. App Settings
+  and replies now share `ttsProviderOffers`, pinned by the resolver test.
+- **F8:** a failed voice list shows its worded reason, with a test.
+- **F9:** `voiceCloneIdentity` (`lib/speech/pocket/voice-clones.ts`) names and
+  checks a clone for both codecs; the decoder resamples at most 15 s.
+- **F10:** the codec confirmation returns focus to the control that asked;
+  the memory figure uses `useFormatters()`, with a test.
+- **F11:** `gemini-tts.md`, `chat.md` and `elevenlabs-tts.md` name audio.cpp
+  where they listed Gemini alone; `voice.md` stays with Phase 6. The results
+  above record the step 2 deviation and the corrected provider rule, and App
+  Settings' model list shows the language notice. The desktop test fails only
+  under `pnpm -s`: the silent flag reaches the probe's nested pnpm, which then
+  prints no reason; without `-s` it passes.
+
+#### Code Review #2 Findings
+
+Same reviewer, repair round 1, on code trees `305e025e` and `129b4019` (the
+latter only retypes three test mocks). F1 to F11 are resolved and nothing
+blocks. It reran the web tests (7161), bundle, type check, lint, client check,
+the two browser specs (34), the audio.cpp backend tests (190), ruff and mypy,
+and replayed the language rule over the whole family table.
+
+- **P4-R2-F1:** on `305e025e`, `pnpm verify` failed web lint on three unused
+  mock parameters; the reviewer confirmed the retyped mocks in `129b4019`.
+- **P4-R2-F2:** with no server set and no model chosen, a reply asked for a
+  model, which cannot be chosen without a server; the Anima's model was read
+  before the server (Phase 3 order, reachable since F1).
+- **P4-R2-F3:** catching the select's rejection also hid a failed direct clone
+  equip, which nothing reported.
+
+#### Code Review #2 Revisions
+
+All findings were accepted.
+
+- **F1:** the mocks are typed through `vi.fn<…>` as elsewhere.
+- **F2:** `AudiocppSpeechPort.check_server` refuses with
+  `audiocpp_server_not_set`, and a reply asks it before reading the Anima's
+  setting. A chat test with neither expects that code (it fails without the
+  call); a port test covers both states.
+- **F3:** a failed direct equip shows "The voice could not be changed." and
+  passes the failure on, with a test.
+
+Two more follow-ups came from rechecking F1 and F3 on the task stack. With no
+server set, the section asked for the model list and logged its 409; it now
+takes `serverSet`, asks nothing and states the reason itself. After the last
+clone is deleted with no server set, focus went to the page, since the model
+picker is then disabled; it now goes to the clone list, else an enabled model
+picker, else the section. Each has a test. Deleting a clone an Anima still
+uses is refused by the shared dialog, which names the Anima, as for Pocket.
+
+#### Code Review #3 Findings and Revisions
+
+Same reviewer, repair round 2 (the last), on code tree `290eefc4`. P4-R2-F1
+to F3 and both follow-ups are resolved; the R2-F2 revision caused one blocker.
+It ran targeted checks only (36 and 8 pytest cases, 46 vitest cases, eslint,
+mypy on the touched files), leaving the whole suites to the implementer's
+sequenced run.
+
+- **P4-R3-F1 (blocking):** the test fake `_EndlessPort` in
+  `test_a_cancelled_reply_closes_the_audiocpp_stream` lacked the new
+  `check_server` protocol member, so `mypy` (part of `make check-test`)
+  failed; the test itself passed, since its provider already has a voice.
+  **Revision:** the fake gained `async def check_server(self) -> None`, the
+  reviewer's suggested line. Full `mypy` then reported no issues in 992 files,
+  and the 506 backend tests in the check record passed on the fixed tree.
+  The review budget was spent, so the owner decided: on 2026-11-28 the owner
+  accepted this fix without another reviewer recheck.
+- **P4-R3-F2 (optional):** after Forget server, an Anima section that stays
+  open can show the old server's cached model list above the no-server
+  notice, since a disabled query keeps its data (not a regression).
+  **Deferred** to the final integration review, which should also pin that
+  the editor passes `serverSet={false}`.
 
 ### Phase 5: Pocket through the server, with browser fallback
 

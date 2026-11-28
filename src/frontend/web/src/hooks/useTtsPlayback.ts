@@ -7,6 +7,7 @@ import {
 } from "@/lib/speech/performance-clock";
 import {
   createProviderSpeechText,
+  createTaglessSpeechText,
   findAudioTags,
   stripAudioTags,
 } from "@animama/product-ui/audio-tags";
@@ -27,8 +28,10 @@ import {
 } from "@/lib/speech/tts-chunker";
 import {
   canFallBackToPocketTts,
+  isAudiocppTtsSupported,
   isBrowserSpeechSynthesisSupported,
   isElevenLabsTtsSupported,
+  isFinalizedServerProvider,
   isGeminiTtsSupported,
   isPocketTtsSupported,
   resolvePreferredTtsProvider,
@@ -92,11 +95,16 @@ function isSingleSquareTag(value: unknown): value is string {
 
 /**
  * The reply text a finalized server voice speaks, as lip-sync and the debug
- * capture should see it: Gemini, the only one, gets its own tag spellings,
- * as the backend prepares them.
+ * capture should see it, prepared as the backend prepares it: Gemini gets its
+ * own tag spellings, and audio.cpp, which performs none, gets no tag at all.
  */
-function finalizedServerSpeechText(text: string): string {
-  return createProviderSpeechText("gemini")(text);
+function finalizedServerSpeechText(
+  provider: "gemini" | "audiocpp",
+  text: string,
+): string {
+  return provider === "gemini"
+    ? createProviderSpeechText("gemini")(text)
+    : createTaglessSpeechText()(text);
 }
 
 type UseTtsPlaybackResult = {
@@ -187,6 +195,8 @@ type UseTtsPlaybackOptions = {
   ) => PocketAnimaVoiceSelectionContext | null;
   /** Whether the composition offers Gemini voice (`gemini_tts` capability). */
   geminiTtsOffered?: boolean;
+  /** Whether the owner's audio.cpp server is set (`audiocpp_tts.configured`). */
+  audiocppTtsOffered?: boolean;
   getSpeechVoiceSelectionContext?: (runId: string) => {
     animaId: string | null;
     emotionLabel?: string | null;
@@ -242,11 +252,6 @@ function readPocketAudioDurationSec(event: PocketTtsCoreEvent): number | null {
   return null;
 }
 
-/** Runs whose audio the server pushes as PCM: Gemini; ElevenLabs speaks in realtime. */
-function isFinalizedServerProvider(provider: TtsProvider | null): boolean {
-  return provider === "gemini";
-}
-
 export function useTtsPlayback(
   options: UseTtsPlaybackOptions = {},
 ): UseTtsPlaybackResult {
@@ -260,6 +265,7 @@ export function useTtsPlayback(
     onSpeechTiming,
     getPocketVoiceSelectionContext,
     geminiTtsOffered = false,
+    audiocppTtsOffered = false,
     getSpeechVoiceSelectionContext,
   } = options;
   const logger = useMemo(() => createLogger("TTSPlayback"), []);
@@ -333,7 +339,7 @@ export function useTtsPlayback(
     onSpeechTiming,
   });
   // The provider of the run whose pushed audio is playing (set when it is prepared).
-  const finalizedProviderRef = useRef<TtsProvider>("gemini");
+  const finalizedProviderRef = useRef<"gemini" | "audiocpp">("gemini");
   const {
     prepareRun: prepareFinalizedRun,
     acceptAudioChunk: acceptFinalizedAudioChunk,
@@ -637,7 +643,7 @@ export function useTtsPlayback(
       const provider = resolvePreferredTtsProvider({
         savedProvider,
         platform,
-        offers: { gemini: geminiTtsOffered },
+        offers: { gemini: geminiTtsOffered, audiocpp: audiocppTtsOffered },
       }).provider;
       if (!provider) return null;
 
@@ -659,6 +665,11 @@ export function useTtsPlayback(
         return null;
       }
 
+      if (provider === "audiocpp" && !isAudiocppTtsSupported()) {
+        warnOnceForRun(runId, "audiocpp_unsupported");
+        return null;
+      }
+
       if (provider === "elevenlabs" && !isElevenLabsTtsSupported()) {
         warnOnceForRun(runId, "elevenlabs_unsupported");
         return null;
@@ -670,6 +681,7 @@ export function useTtsPlayback(
       effectivePreferences.speech?.tts_enabled,
       effectivePreferences.speech?.tts_provider,
       geminiTtsOffered,
+      audiocppTtsOffered,
       platform,
       warnOnceForRun,
     ],
@@ -1358,13 +1370,13 @@ export function useTtsPlayback(
       runIdRef.current = runId;
       warnedKeysRef.current.clear();
       const provider = resolveActiveProvider(runId);
-      if (provider === "elevenlabs" || provider === "gemini") {
+      if (provider === "elevenlabs" || isFinalizedServerProvider(provider)) {
         const speechContext = resolveSpeechRuntimeContext(runId);
         if (!speechContext?.animaId) {
           warnOnceForRun(runId, `${provider}_missing_persona`);
         } else if (isFinalizedServerProvider(provider)) {
           finalizedProviderRef.current = provider;
-          prepareFinalizedRun(runId);
+          prepareFinalizedRun(runId, provider);
           logger.info("Run", "Waiting for finalized server speech text", {
             runId,
             provider,
@@ -1417,7 +1429,7 @@ export function useTtsPlayback(
         onSpeechText?.({
           runId,
           provider,
-          text: finalizedServerSpeechText(runSpeechTextRef.current),
+          text: finalizedServerSpeechText(provider, runSpeechTextRef.current),
           final: false,
         });
       }
@@ -1538,7 +1550,7 @@ export function useTtsPlayback(
         runId,
         provider,
         text: isFinalizedServerProvider(provider)
-          ? finalizedServerSpeechText(runSpeechTextRef.current)
+          ? finalizedServerSpeechText(provider, runSpeechTextRef.current)
           : plannedTextRef.current,
         final: true,
       });
@@ -1614,7 +1626,7 @@ export function useTtsPlayback(
       if (!runId) return;
       const provider = resolveActiveProvider(runId);
       if (!isFinalizedServerProvider(provider)) return;
-      acceptFinalizedAudioChunk(runId, payload);
+      acceptFinalizedAudioChunk(runId, payload, provider);
     },
     [acceptFinalizedAudioChunk, resolveActiveProvider],
   );
@@ -1624,7 +1636,7 @@ export function useTtsPlayback(
       if (!runId) return;
       const provider = resolveActiveProvider(runId);
       if (!isFinalizedServerProvider(provider)) return;
-      finishFinalizedPushedStream(runId);
+      finishFinalizedPushedStream(runId, provider);
     },
     [finishFinalizedPushedStream, resolveActiveProvider],
   );
@@ -1634,7 +1646,7 @@ export function useTtsPlayback(
       if (!runId) return;
       const provider = resolveActiveProvider(runId);
       if (!isFinalizedServerProvider(provider)) return;
-      failFinalizedPushedStream(runId, error);
+      failFinalizedPushedStream(runId, error, provider);
     },
     [failFinalizedPushedStream, resolveActiveProvider],
   );

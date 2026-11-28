@@ -223,17 +223,24 @@ def takes_voices(model: AudiocppModel) -> bool:
     return variant is None or variant.voices
 
 
+def takes_clones(model: AudiocppModel) -> bool:
+    """Whether a cloning reference reaches the model's voice: its family is one Animama
+    knows to clone, in a variant that takes voices. Any other model ignores a reference and
+    speaks its default voice instead (R7: no other voice is substituted)."""
+
+    family = family_for(model)
+    return family is not None and family.clone and takes_voices(model)
+
+
 def lists_server_voices(model: AudiocppModel) -> bool:
     """Whether the model may speak the presets, cached voices and voice files its server lists.
 
     The server lists its voice files for every model and turns a named file into a
-    cloning reference, which a model that cannot clone ignores, speaking its default
-    voice instead (R7: no other voice is substituted). So only families Animama knows
-    can clone take them; every model that takes voices keeps its own built-in ones.
+    cloning reference, so only models that take clones take them; every model that
+    takes voices keeps its own built-in ones.
     """
 
-    family = family_for(model)
-    return family is not None and family.clone and takes_voices(model)
+    return takes_clones(model)
 
 
 def voice_route(model: AudiocppModel, voice_id: str) -> VoiceRoute:
@@ -281,6 +288,7 @@ __all__ = [
     "lists_server_voices",
     "pocket_model",
     "reset_discovery_cache",
+    "takes_clones",
     "takes_voices",
     "voice_route",
 ]

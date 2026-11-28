@@ -145,9 +145,15 @@ export const textOnlyChatEffects: ChatSessionEffects = {
 
 export type ChatSpeechPolicy = {
   enabled: boolean;
-  provider: "browser" | "pocket_tts" | "elevenlabs" | "gemini" | null;
+  provider:
+    | "browser"
+    | "pocket_tts"
+    | "elevenlabs"
+    | "gemini"
+    | "audiocpp"
+    | null;
   elevenLabsModelId: string | null;
-  /** The server pushes the reply's audio as `tts.audio` frames (Gemini). */
+  /** The server pushes the reply's audio as `tts.audio` frames (Gemini, audio.cpp). */
   finalizedServerAudio: boolean;
   dispatchOptions?: PyAnimaDispatchOptions;
 };

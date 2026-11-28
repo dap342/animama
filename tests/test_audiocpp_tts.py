@@ -218,6 +218,17 @@ async def test_the_conversation_language_goes_to_models_that_take_it(
     assert "language" not in kokoro.get("options", {})
 
 
+async def test_check_server_refuses_only_while_no_server_is_saved(async_session_factory) -> None:
+    # The apps share one database, so the server is saved only after the first check.
+    unsaved = LocalAudiocppSpeech(await _app(async_session_factory, FakeAudiocppServer().transport(), saved=False))
+    with pytest.raises(ProductRefusal) as refused:
+        await unsaved.check_server()
+    saved = LocalAudiocppSpeech(await _app(async_session_factory, FakeAudiocppServer().transport()))
+    await saved.check_server()
+
+    assert refused.value.code == "audiocpp_server_not_set"
+
+
 async def test_failures_before_speech_carry_their_codes(async_session_factory) -> None:
     voice = AudiocppVoiceChoice(model_id="qwen3")
     cases = [
@@ -459,6 +470,7 @@ async def test_a_model_that_speaks_only_from_an_instruction_is_offered_no_voice(
     async with local_client(app) as client:
         design = (await client.get("/v1/audiocpp/models/design/voices")).json()["voices"]
         xtts = (await client.get("/v1/audiocpp/models/xtts/voices")).json()["voices"]
+        listed = (await client.get("/v1/audiocpp/models")).json()["models"]
     speech = LocalAudiocppSpeech(app)
     refused = []
     for voice in (
@@ -471,9 +483,11 @@ async def test_a_model_that_speaks_only_from_an_instruction_is_offered_no_voice(
         refused.append(refusal.value.code)
     default = await _payloads(speech, await _prepare(speech, AudiocppVoiceChoice(model_id="design")))
 
-    # VoiceDesign ignores every voice, so none is offered and none is sent (R7).
+    # VoiceDesign ignores every voice, so none is offered and none is sent (R7),
+    # and the model list does not offer it clones either.
     assert design == []
     assert refused == ["audiocpp_voice_missing"] * 3
+    assert {model["id"]: model["clone"] for model in listed} == {"design": False, "xtts": True}
     assert default[-1]["type"] == "done"
     # XTTS v2 speaks from a reference, so the server's voice files are offered to it.
     assert xtts == ["narrator"]

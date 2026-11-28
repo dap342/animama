@@ -57,7 +57,7 @@ from animama.server.audiocpp import (
     confirmed_style,
     discover,
     family_for,
-    takes_voices,
+    takes_clones,
     voice_route,
 )
 from animama.server.deps import get_async_session_factory
@@ -157,8 +157,8 @@ def speech_request(
     reference: bytes | None = None
     reference_text: str | None = None
     if voice.reference_wav is not None:
-        # A family Animama does not know may ignore a reference and speak another voice (R7).
-        if family is None or not family.clone or not takes_voices(model):
+        # A model that does not take clones would ignore the reference and speak another voice (R7).
+        if not takes_clones(model):
             raise _refusal(AUDIOCPP_VOICE_MISSING)
         if family is not None and family.reference_text == "required" and not voice.reference_text:
             raise _refusal(AUDIOCPP_VOICE_MISSING)
@@ -205,6 +205,9 @@ class LocalAudiocppSpeech:
             if self._settings is None:
                 raise _refusal(AUDIOCPP_SERVER_NOT_SET)
         return self._settings
+
+    async def check_server(self) -> None:
+        await self._server()
 
     async def _listed_voices(self, client: AudiocppClient, model: AudiocppModel) -> frozenset[str]:
         """The voices the server lists for ``model``, asked once per reply."""

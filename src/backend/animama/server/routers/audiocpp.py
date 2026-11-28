@@ -40,6 +40,7 @@ from animama.server.audiocpp import (
     family_for,
     lists_server_voices,
     reset_discovery_cache,
+    takes_clones,
     takes_voices,
 )
 from animama.server.deps import get_async_session, get_current_principal
@@ -96,7 +97,8 @@ def _model_view(model: AudiocppModel) -> PyAudiocppModel:
         )
         if family is not None
         else None,
-        clone=family.clone if family is not None else False,
+        # The same rule a reply applies to a clone's reference.
+        clone=takes_clones(model),
         reference_text=family.reference_text if family is not None else "unused",
         voices=list(model.voice_ids),
         confirmed_style=confirmed_style(model),

@@ -5192,12 +5192,18 @@ class _FakeAudiocppSpeech:
         output_format: str = "pcm_44100",
         refusal: ProductRefusal | None = None,
         stream_error: str | None = None,
+        server_set: bool = True,
     ) -> None:
         self.output_format = output_format
         self.refusal = refusal
         self.stream_error = stream_error
+        self.server_set = server_set
         self.calls: list[dict[str, Any]] = []
         self.closed = 0
+
+    async def check_server(self) -> None:
+        if not self.server_set:
+            raise ProductRefusal(409, "audiocpp_server_not_set")
 
     async def prepare_finalized(
         self, principal, *, voice, run_id, text, emotional_tone, emotional_state, language_code=None
@@ -5329,6 +5335,8 @@ async def test_chat_sse_audiocpp_pauses_between_paragraphs_at_the_runs_rate(monk
     ("audiocpp", "port", "code"),
     [
         (None, _FakeAudiocppSpeech(), "audiocpp_model_not_chosen"),
+        # With no server set either, the missing server is the reason given.
+        (None, _FakeAudiocppSpeech(server_set=False), "audiocpp_server_not_set"),
         (
             {"model_id": "qwen3", "voice": {"kind": "builtin", "id": "../x"}},
             _FakeAudiocppSpeech(),
@@ -5396,6 +5404,9 @@ async def test_a_cancelled_reply_closes_the_audiocpp_stream() -> None:
     closed = asyncio.Event()
 
     class _EndlessPort:
+        async def check_server(self) -> None:
+            return None
+
         async def prepare_finalized(self, principal, *, voice, run_id, text, **_values):
             return SimpleNamespace(model_id=voice.model_id, output_format="pcm_44100", voice_id=None)
 

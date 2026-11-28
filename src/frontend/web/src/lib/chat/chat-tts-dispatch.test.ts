@@ -41,6 +41,24 @@ describe("chatTtsDispatchOptions", () => {
     });
   });
 
+  it("asks the server to speak audio.cpp replies sentence by sentence, with the Anima's own model", () => {
+    expect(
+      chatTtsDispatchOptions({
+        provider: "audiocpp",
+        elevenLabsModelId: "eleven_v4_turbo",
+        geminiModelId: "gemini-3.8-flash-tts",
+      }),
+    ).toEqual({
+      tts: {
+        enabled: true,
+        provider: "audiocpp",
+        transport: "auto",
+        language_code: null,
+        finalized_chunking: "sentence",
+      },
+    });
+  });
+
   it("sends nothing while speech is off", () => {
     expect(
       chatTtsDispatchOptions({

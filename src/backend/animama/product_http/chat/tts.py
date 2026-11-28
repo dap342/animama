@@ -585,6 +585,8 @@ class AudiocppFinalizedProvider:
         language_code: str | None,
     ) -> FinalizedSpeech:
         if self.voice is None:
+            # A missing server comes before the Anima's own setting as the reason (R7).
+            await self.port.check_server()
             self.voice = await anima_audiocpp_voice(sessions, anima_id)
         return await self.port.prepare_finalized(
             sessions.principal,
