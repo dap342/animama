@@ -36,6 +36,8 @@ from typing import Any, cast
 
 import httpx
 
+from animama.domain.audiocpp import is_audiocpp_model_id, is_builtin_voice_id
+
 AUDIOCPP_SERVER_UNREACHABLE = "audiocpp_server_unreachable"
 AUDIOCPP_UNAUTHORIZED = "audiocpp_unauthorized"
 AUDIOCPP_UNSUPPORTED_SERVER = "audiocpp_unsupported_server"
@@ -85,9 +87,6 @@ _UNENCODED = frozenset({"", "identity"})
 
 _NAME = re.compile(r"^[A-Za-z0-9_.-]{1,128}$")
 """Model, family, template, language and file-backed voice names (Pocket's live in ``embeddings/``)."""
-_VOICE_ID = re.compile(r"^[\w.-]{1,128}$")
-"""A built-in voice: a preset key, never a file, so letters of any script are allowed (Ming 3.0 Audio
-Tiny names some voices in Chinese); separators and ``..`` are not."""
 _OPTION_NAME = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 _ALLOWED_BODY_FIELDS = frozenset(
     {"model", "input", "voice", "voice_ref", "reference_text", "options", "seed", "response_format", "stream_format"}
@@ -178,11 +177,12 @@ class AudiocppClient:
     async def voices(self, model_id: str) -> tuple[str, ...]:
         """Voices the server lists for a model: presets, a voice folder and a package's voice files."""
 
-        payload = await self._get_json("/v1/audio/voices", params={"model": _checked_name(model_id, "model")})
+        payload = await self._get_json("/v1/audio/voices", params={"model": _checked_model_id(model_id)})
         names = payload.get("voices") if isinstance(payload, dict) else None
         if not isinstance(names, list) or len(names) > MAX_VOICES:
             raise AudiocppError(AUDIOCPP_UNSUPPORTED_SERVER)
-        return tuple(name for name in names if isinstance(name, str) and _NAME.fullmatch(name))
+        # Only names a request may send as ``voice``.
+        return tuple(name for name in names if _is_voice_name(name))
 
     async def synthesize(self, speech: AudiocppSpeech) -> tuple[AudioFormat, bytes]:
         """Speak one segment as a WAV and return its format and PCM16 frames."""
@@ -311,7 +311,7 @@ def speech_body(speech: AudiocppSpeech, *, streaming: bool) -> dict[str, Any]:
 
     if not speech.text.strip() or len(speech.text) > MAX_TEXT_CHARACTERS:
         raise ValueError("speech text must be 1 to 4000 characters")
-    body: dict[str, Any] = {"model": _checked_name(speech.model_id, "model"), "input": speech.text}
+    body: dict[str, Any] = {"model": _checked_model_id(speech.model_id), "input": speech.text}
     if speech.voice is not None and speech.reference is not None:
         raise ValueError("a speech request takes a voice name or a reference, not both")
     if speech.voice is not None:
@@ -333,13 +333,21 @@ def speech_body(speech: AudiocppSpeech, *, streaming: bool) -> dict[str, Any]:
     return body
 
 
-def _is_voice_id(value: object) -> bool:
-    return isinstance(value, str) and bool(_VOICE_ID.fullmatch(value)) and ".." not in value
+def _is_voice_name(value: object) -> bool:
+    """A name the server looks up as a voice: ASCII, with no separator and no ``..``."""
+
+    return isinstance(value, str) and bool(_NAME.fullmatch(value)) and ".." not in value
 
 
 def _checked_name(value: str, what: str) -> str:
-    if not isinstance(value, str) or not _NAME.fullmatch(value) or ".." in value:
+    if not _is_voice_name(value):
         raise ValueError(f"invalid {what} name")
+    return value
+
+
+def _checked_model_id(value: str) -> str:
+    if not is_audiocpp_model_id(value):
+        raise ValueError("invalid model ID")
     return value
 
 
@@ -349,7 +357,7 @@ def _checked_option(name: str, value: object) -> str | int | float | bool:
     if name not in SENT_OPTIONS:
         raise ValueError(f"option {name!r} is not one Animama sends")
     if name == "voice_id":
-        if _is_voice_id(value):
+        if is_builtin_voice_id(value):
             return cast(str, value)
         raise ValueError("option 'voice_id' must be a voice name")
     if name in _NAME_OPTIONS:
@@ -372,7 +380,7 @@ def _model(entry: object) -> AudiocppModel | None:
     model_id, family, task, mode = (entry.get(key) for key in ("id", "family", "task", "mode"))
     if not (isinstance(model_id, str) and isinstance(family, str) and isinstance(task, str) and isinstance(mode, str)):
         raise AudiocppError(AUDIOCPP_UNSUPPORTED_SERVER)
-    if task != "tts" or not _NAME.fullmatch(model_id) or ".." in model_id or not _NAME.fullmatch(family):
+    if task != "tts" or not is_audiocpp_model_id(model_id) or not _NAME.fullmatch(family):
         return None
     params = entry.get("params")
     names: set[str] = set()
@@ -387,7 +395,7 @@ def _model(entry: object) -> AudiocppModel | None:
             names.add(param["name"])
             values = param.get("values")
             if param["name"] == "voice_id" and isinstance(values, list):
-                voice_ids = tuple(v for v in values[:MAX_VOICES] if _is_voice_id(v))
+                voice_ids = tuple(v for v in values[:MAX_VOICES] if is_builtin_voice_id(v))
     return AudiocppModel(
         id=model_id,
         family=family,

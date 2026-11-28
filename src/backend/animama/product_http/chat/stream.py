@@ -67,6 +67,7 @@ from .title import (
 from .tts import (
     FinalizedTtsStreamBootstrap as _FinalizedTtsStreamBootstrap,
     TtsSessionBootstrap as _TtsSessionBootstrap,
+    audiocpp_finalized_tts_requested as _audiocpp_finalized_tts_requested,
     elevenlabs_tts_options as _elevenlabs_tts_options,
     gemini_finalized_tts_requested as _gemini_finalized_tts_requested,
     tts_speech_payload_enabled as _tts_speech_payload_enabled,
@@ -324,6 +325,9 @@ async def stream_direct_chat_sse(
             anima_id=anima_id,
             run_id=run_id,
             gemini_speech=services.gemini_speech if _gemini_finalized_tts_requested(turn.chat_options) else None,
+            audiocpp_speech=(
+                services.audiocpp_speech if _audiocpp_finalized_tts_requested(turn.chat_options) else None
+            ),
         )
         completed_emitted = False
 

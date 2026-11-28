@@ -302,8 +302,8 @@ server's own message, which can contain host file paths.
 - `PUT /v1/audiocpp/server`: `{base_url, pocket_model_id}`. The address must be
   on this computer (`localhost`, a loopback address, `*.localhost` or
   `host.docker.internal`); otherwise 400 with `audiocpp_server_not_local` or
-  `invalid_base_url`. A `pocket_model_id` outside letters, digits, `_`, `.` and
-  `-` is 400 `invalid_model_id`. Returns the status.
+  `invalid_base_url`. A `pocket_model_id` outside ASCII letters, digits, `_`,
+  `.` and `-`, starting with `.` or containing `..`, is 400 `invalid_model_id`. Returns the status.
 - `DELETE /v1/audiocpp/server`: 204; deletes the saved address and Pocket
   choice, which turns audio.cpp voices off.
 - `GET /v1/audiocpp/models`: `{models, pocket_models}`, the server's
@@ -313,8 +313,10 @@ server's own message, which can contain host file paths.
   `measured_memory_gb`. 409 `audiocpp_server_not_set` without an address; 502
   with the code when the server fails.
 - `GET /v1/audiocpp/models/{model_id}/voices`: `{model_id, voices}`: the
-  model's built-in voices, then presets or voice files the server lists. 404
-  `audiocpp_model_missing` for a model the server does not report.
+  voices a reply can speak with the model, its built-in voices (sent as the
+  `voice_id` option) and then, for a family Animama knows can clone, the
+  presets, cached voices and voice files the server lists (sent as `voice`). 404 `audiocpp_model_missing` for a model the
+  server does not report.
 
 The token is the managed credential `ANIMAMA_CONNECTION_AUDIOCPP_API_KEY`,
 which the desktop vault stores with the origin it was entered for
@@ -1028,7 +1030,10 @@ rejected. Gemini never starts a realtime session: where the composition offers
 Gemini voice, the route pushes finalized audio (sentence or
 `finalized_chunking="paragraph"` batches), otherwise the run has no speech
 frames. `tts.audio`, `tts.done` and `tts.error` carry the speaking `provider`
-(`gemini`) and its `model_id`.
+(`gemini`) and its `model_id`. With `provider="audiocpp"` no `model_id` is sent:
+the Anima's `speech.audiocpp` setting names the model and voice, and frames
+carry `provider: "audiocpp"`, the model ID and `output_format` `pcm_<rate>` at
+the model's own rate (see [voice and speech](../integrations/voice-and-speech.md#audiocpp-tts)).
 The route does not infer TTS setup from `main_structured_response`.
 Before model invocation, direct chat opens cached path `IDENTITY.md` in the
 active anima scope for prompt context and appends its markdown content to the

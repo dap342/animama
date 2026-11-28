@@ -731,3 +731,21 @@ async def test_built_in_voice_names_may_use_any_script_but_never_a_path() -> Non
             audiocpp_client.speech_body(
                 AudiocppSpeech(model_id="ming", text="Hi.", options={"voice_id": bad}), streaming=False
             )
+
+
+async def test_listed_voices_and_models_follow_the_name_rules() -> None:
+    fake = FakeAudiocppServer(
+        models=[POCKET | {"id": ".hidden"}, POCKET | {"id": "a..b"}, POCKET],
+        voices={"pocket": ["eve", "v..1", "../x", ".dot", "a/b"]},
+    )
+    client = client_for(fake)
+
+    models = await client.models()
+    voices = await client.voices("pocket")
+
+    # A model ID that the voices route and the Anima setting would refuse is never listed.
+    assert [model.id for model in models] == ["pocket"]
+    # Only names a request may send as ``voice``.
+    assert voices == ("eve", ".dot")
+    with pytest.raises(ValueError):
+        await client.voices(".hidden")

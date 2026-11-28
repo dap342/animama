@@ -3191,7 +3191,7 @@ export type PyAnimaTtsRunOptions = {
     /**
      * Provider
      */
-    provider?: 'browser' | 'pocket_tts' | 'elevenlabs' | 'gemini' | null;
+    provider?: 'browser' | 'pocket_tts' | 'elevenlabs' | 'gemini' | 'audiocpp' | null;
     /**
      * Transport
      */

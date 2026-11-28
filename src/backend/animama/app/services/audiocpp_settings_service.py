@@ -17,9 +17,8 @@ from animama.app.model_clients.key_origins import canonical_origin, is_this_comp
 from animama.app.ports.audiocpp_settings_port import AudiocppSettingsRepository
 from animama.app.ports.uow_port import UnitOfWork
 from animama.app.services.model_configuration_service import ModelConfigurationError, normalize_base_url
-from animama.domain.audiocpp import AudiocppServerSettings
+from animama.domain.audiocpp import AudiocppServerSettings, is_audiocpp_model_id
 
-_MODEL_ID = re.compile(r"^[A-Za-z0-9_.-]{1,128}$")
 _HOST_NAME = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$")
 
 
@@ -78,7 +77,7 @@ def validate_audiocpp_settings(draft: AudiocppSettingsDraft) -> AudiocppServerSe
             code="audiocpp_server_not_local",
         )
     model_id = (draft.pocket_model_id or "").strip() or None
-    if model_id is not None and not _MODEL_ID.fullmatch(model_id):
+    if model_id is not None and not is_audiocpp_model_id(model_id):
         raise AudiocppSettingsError("The Pocket model ID is not valid", code="invalid_model_id")
     return AudiocppServerSettings(base_url=base_url, pocket_model_id=model_id)
 

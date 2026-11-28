@@ -211,6 +211,49 @@ def family_for(model: AudiocppModel) -> AudiocppFamily | None:
     return load_audiocpp_families().get(model.family)
 
 
+VoiceRoute = Literal["name", "option", "listed", "refused"]
+
+
+def takes_voices(model: AudiocppModel) -> bool:
+    """Whether the model speaks a chosen voice at all; a VoiceDesign variant speaks only from
+    its instruction, so offering it a voice would let another voice speak (R7)."""
+
+    family = family_for(model)
+    variant = family.variant(model.file_name) if family is not None else None
+    return variant is None or variant.voices
+
+
+def lists_server_voices(model: AudiocppModel) -> bool:
+    """Whether the model may speak the presets, cached voices and voice files its server lists.
+
+    The server lists its voice files for every model and turns a named file into a
+    cloning reference, which a model that cannot clone ignores, speaking its default
+    voice instead (R7: no other voice is substituted). So only families Animama knows
+    can clone take them; every model that takes voices keeps its own built-in ones.
+    """
+
+    family = family_for(model)
+    return family is not None and family.clone and takes_voices(model)
+
+
+def voice_route(model: AudiocppModel, voice_id: str) -> VoiceRoute:
+    """How a reply sends a voice to the model.
+
+    ``name``: Pocket's voices go by name. ``option``: a built-in voice the model
+    declares goes as the ``voice_id`` option. ``listed``: any other voice goes by name
+    if the server lists it for a model that takes listed voices. ``refused``: never.
+    """
+
+    family = family_for(model)
+    if not takes_voices(model):
+        return "refused"
+    if family is not None and family.builtin_voice_field == "voice":
+        return "name"
+    if voice_id in model.voice_ids:
+        return "option"
+    return "listed" if lists_server_voices(model) else "refused"
+
+
 def confirmed_style(model: AudiocppModel) -> bool:
     """Whether the model follows a speaking-style instruction (spec R6); unknown models do not."""
 
@@ -235,6 +278,9 @@ __all__ = [
     "confirmed_style",
     "discover",
     "family_for",
+    "lists_server_voices",
     "pocket_model",
     "reset_discovery_cache",
+    "takes_voices",
+    "voice_route",
 ]

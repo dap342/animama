@@ -45,8 +45,10 @@ REFERENCE_TEXT = ("required", "optional", "unused")
 CJK_AND_ENGLISH = {"en": "en", "ja": "ja", "ko": "ko", "zh-Hans": "zh", "zh-Hant": "zh"}
 
 # Animama's own facts per family. Keys missing here take the defaults from the spec.
-# ``variants`` name model files by a marker for their label and whether they follow a
-# speaking-style instruction; ``measured`` gives memory only for the exact files measured.
+# ``variants`` name model files by a marker for their label, whether they follow a
+# speaking-style instruction, and whether they speak a chosen voice at all (a VoiceDesign
+# model speaks only from its instruction); ``measured`` gives memory only for the exact
+# files measured.
 OVERRIDES: dict[str, dict[str, Any]] = {
     "pocket_tts": {
         "builtin_voice": {"field": "voice"},
@@ -57,7 +59,7 @@ OVERRIDES: dict[str, dict[str, Any]] = {
         "language_option": CJK_AND_ENGLISH,
         "variants": [
             {"file_contains": "1.7b-customvoice", "label": "1.7B CustomVoice", "confirmed_style": True},
-            {"file_contains": "1.7b-voicedesign", "label": "1.7B VoiceDesign"},
+            {"file_contains": "1.7b-voicedesign", "label": "1.7B VoiceDesign", "voices": False},
             {"file_contains": "1.7b-base", "label": "1.7B Base"},
             {"file_contains": "0.6b-base", "label": "0.6B Base"},
         ],
@@ -104,8 +106,17 @@ def _options(spec: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return found
 
 
+def _clones(spec: dict[str, Any]) -> bool:
+    """Whether the family speaks from a reference recording: a ``clone`` task, or a TTS
+    ``speaker_reference`` capability (XTTS v2 has only the latter)."""
+
+    capabilities = spec.get("capabilities")
+    tts = capabilities.get("tts") if isinstance(capabilities, dict) else None
+    return "clone" in (spec.get("tasks") or []) or (isinstance(tts, list) and "speaker_reference" in tts)
+
+
 def _reference_text(spec: dict[str, Any], options: dict[str, dict[str, Any]]) -> str:
-    if "clone" not in (spec.get("tasks") or []):
+    if not _clones(spec):
         return "unused"
     option = options.get("reference_text")
     if option is None:
@@ -156,12 +167,14 @@ def build(source: Path) -> dict[str, Any]:
             "status": str(spec.get("status") or "unknown"),
             "languages": [str(code) for code in spec.get("languages") or []][:64],
             "streaming": "streaming" in (spec.get("modes") or []),
-            "clone": "clone" in (spec.get("tasks") or []),
+            "clone": _clones(spec),
             "reference_text": _reference_text(spec, options),
             "licence": licences.get(family, {"name": "Not stated", "commercial": "unclear", "url": None}),
             "builtin_voice": override.get("builtin_voice", builtin),
             "language_option": override.get("language_option"),
-            "variants": [{"label": None, "confirmed_style": False, **v} for v in override.get("variants", [])],
+            "variants": [
+                {"label": None, "confirmed_style": False, "voices": True, **v} for v in override.get("variants", [])
+            ],
             "measured": list(override.get("measured", [])),
         }
         families[family] = entry
@@ -201,6 +214,8 @@ def validate(table: Any) -> None:
         for variant in entry.get("variants", []):
             if not isinstance(variant.get("file_contains"), str) or not variant["file_contains"]:
                 raise FamilyTableError(f"{family}: a variant needs file_contains")
+            if not isinstance(variant.get("voices", True), bool):
+                raise FamilyTableError(f"{family}: a variant's voices is true or false")
             if variant.get("confirmed_style"):
                 confirmed.append((family, variant["file_contains"]))
         for measured in entry.get("measured", []):

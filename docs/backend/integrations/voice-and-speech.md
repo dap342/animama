@@ -75,7 +75,7 @@ themselves, and the browser spells them out only for Pocket TTS
 adds to `user.response` is an ElevenLabs reply's `speech_tone_tag`.
 For an active TTS run, `_record_tts_speech_segment` in
 `product_http/chat/sse_events.py` queues each main-structured `speech` sentence
-for finalized speech (Gemini), emoji dropped. A segment with no letters or
+for finalized speech (Gemini or audio.cpp), emoji dropped. A segment with no letters or
 digits, such as an emoji after the last sentence, stays visible text and is not
 spoken.
 
@@ -84,21 +84,25 @@ Realtime TTS uses a direct browser-to-provider connection after `tts.session`.
 ## Finalized TTS
 
 Finalized speech is pushed by the backend over `chat:sse` instead of a realtime
-session. Gemini is the only finalized provider (see [Gemini TTS](#gemini-tts));
-ElevenLabs always speaks in realtime. `FinalizedTtsStreamBootstrap` in
+session. The finalized providers are Gemini (see [Gemini TTS](#gemini-tts)) and
+the owner's audio.cpp server (see [audio.cpp TTS](#audiocpp-tts)); ElevenLabs
+always speaks in realtime. `FinalizedTtsStreamBootstrap` in
 `product_http/chat/tts.py` starts once the main-structured speech stream has
 queued a sentence, synthesizes the speech in order, and pushes `tts.audio`, one
-final `tts.done`, or `tts.error` over the same stream.
+final `tts.done`, or `tts.error` over the same stream. Each provider is a
+`FinalizedProvider` there: its port, codes, voice resolution and speech-text
+preparer.
 
 What is sent:
 
 - **Sentence mode**, the default `finalized_chunking="sentence"`, sends one
   request per speech sentence, using its visible text without emoji and with
-  its audio tags in Gemini's spelling.
+  its audio tags prepared for the voice: Gemini's spellings, or none for
+  audio.cpp.
 - **Paragraph mode**, `finalized_chunking="paragraph"`, keeps the public
   sentence-level `user.response` events but joins the visible sentence text of
-  each paragraph, without emoji and with Gemini's tag spellings, into one
-  request. A batch flushes when a new paragraph starts,
+  each paragraph, without emoji and with its tags prepared the same way, into
+  one request. A batch flushes when a new paragraph starts,
   at four sentence segments, at about 600 visible characters, or when the
   speech stream closes.
 
@@ -112,7 +116,8 @@ Response handling:
   so the browser's lip-sync planner fits each batch's words to that batch's own
   audio.
 - In paragraph mode, a generated 400 ms silence frame is inserted before each
-  later paragraph batch, using the same `tts.audio` shape, without `part_text`.
+  later paragraph batch, using the same `tts.audio` shape and the run's
+  `output_format`, without `part_text`.
 - The stream ends with one `type: "tts.done"` after the last batch.
 - If batch setup or upstream streaming fails, the backend emits one
   `type: "tts.error"`, skips `tts.done` and still completes the chat run.
@@ -279,6 +284,52 @@ asks the local route `GET /v1/gemini/voices/{voice}/sample`
   again. Plays of the same file share one request, which a stopped play does
   not cancel, so a sample is billed once.
 
+## audio.cpp TTS
+
+The owner's audio.cpp server speaks a reply when `dispatch_options.tts` is
+`{enabled: true, provider: "audiocpp", finalized_chunking}` and the composition
+offers `ChatTurnServices.audiocpp_speech`; only the local composition does
+(`server/audiocpp_tts_service.py`), and elsewhere the run has no speech frames.
+The server's address and token are set as in
+[HTTP API: audio.cpp Server](../architecture/http-api.md#audiocpp-server).
+
+- **Voice.** The Anima's `speech.audiocpp` setting names `model_id` and `voice`:
+  `{kind: "builtin", id}`, `{kind: "clone"}` (the Anima's equipped audio.cpp
+  clone, its reference sent inline as base64 with any transcript), or no
+  `voice` (the model's own voice); any other entry is refused. A voice must be
+  one the [voices route](../architecture/http-api.md#audiocpp-server) lists: a
+  built-in voice the model declares goes as the `voice_id` option (Ming 3.0
+  also gets `template_name=ip`), and a preset, cached voice or voice file the
+  server lists goes as the request's `voice`. The server lists its voice files
+  for every model and turns one into a cloning reference, which a model that
+  cannot clone ignores, so listed voices are offered only for families the
+  family table marks as cloning (a `clone` task or a `speaker_reference`
+  capability); other models, and families Animama does not know, get only
+  their built-in voices, and a clone only goes to a cloning family. A variant
+  that speaks only from its instruction (Qwen3-TTS 1.7B VoiceDesign) is offered
+  no voice.
+- **Text and tone.** Speech arrives with every tag dropped (`TaglessSpeechText`),
+  and the chat model is told to write none. Only Qwen3-TTS 1.7B CustomVoice and
+  BreezeTTS 2 receive `instruct`, Gemini's speaking-style sentence. `language`
+  goes only to a model that takes it, mapped by the family table.
+- **Audio.** audio.cpp declares no output rate, so a model's format is learned
+  from a WAV reply and cached per server address, version, model ID and file
+  name: the first segment on a new model is requested as a WAV, later segments
+  stream. A model that does not stream speaks every segment as a WAV. Audio is
+  downmixed to mono and cut into 0.2 s `pcm_<rate>` `tts.audio` frames (the
+  last of a segment shorter) at the model's own rate, with no resampling. At
+  most two requests run at once per process.
+- **Failures.** One `tts.error` with an `audiocpp_*` code, and the reply text
+  and `run.completed` still arrive: `audiocpp_server_not_set`,
+  `audiocpp_model_not_chosen`, `audiocpp_model_missing`,
+  `audiocpp_voice_missing`, `audiocpp_unauthorized`,
+  `audiocpp_server_unreachable`, `audiocpp_busy`,
+  `audiocpp_insufficient_memory`, `audiocpp_model_failed`,
+  `audiocpp_stream_failed` or `audiocpp_unsupported_server`, and
+  `audiocpp_stream_setup_failed` for any other setup failure. Audio received
+  before a failure still plays. The server's own error text, which can name
+  host paths, never reaches the browser.
+
 ## Client-side speech recognition
 
 The frontend and desktop use client-side offline STT (Parakeet for English,
@@ -305,6 +356,16 @@ a complete Anima contain only the encoded catalog.
 Each file is limited to 25 MiB. Save, scan and package admission reject malformed
 audio, non-finite embeddings, invalid dimensions and mismatched file membership.
 Format and encoder provenance may be retained in the descriptor's `provenance`.
+A Pocket clone may also retain an `engine_reference`: a mono 16-bit WAV of at
+most 15 s and 5 MiB, which an audio.cpp server clones from.
+
+An audio.cpp clone (`audiocpp-reference-v1`) holds that `engine_reference`, an
+optional typed `reference_transcript` (UTF-8 `.txt`, at most 8 KiB; models
+such as Qwen3-TTS and BreezeTTS 2 refuse a clone without one) and an optional
+`source_sample`, with one `neutral` voice; `app/services/content_voice.py`
+validates both codecs. Recordings and engine references never leave the
+installation: package export strips them, and an Anima package leaves out an
+audio.cpp clone entirely.
 
 The existing Anima `voice:plan`/`voice:commit` commands equip a clone by catalog
 identity. A runtime mount projects only its encoded catalog into `voice.files`;

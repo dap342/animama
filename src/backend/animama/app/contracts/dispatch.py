@@ -14,7 +14,8 @@ class PyAnimaTtsRunOptions(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     enabled: bool | None = None
-    provider: Literal["browser", "pocket_tts", "elevenlabs", "gemini"] | None = None
+    provider: Literal["browser", "pocket_tts", "elevenlabs", "gemini", "audiocpp"] | None = None
+    """``audiocpp`` speaks with the model and voice the Anima's settings name on the owner's server."""
     transport: Literal["auto", "direct"] | None = None
     language_code: str | None = Field(default=None, min_length=2, max_length=8)
     model_id: ElevenLabsRealtimeTtsModelId | GeminiTtsModelId | None = None

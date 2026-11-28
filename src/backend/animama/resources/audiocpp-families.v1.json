@@ -76,6 +76,7 @@
         {
           "label": "BreezeTTS 2",
           "confirmed_style": true,
+          "voices": true,
           "file_contains": "breeze-tts-2"
         }
       ],
@@ -853,6 +854,7 @@
         {
           "label": "0.5B",
           "confirmed_style": false,
+          "voices": true,
           "file_contains": "ming-3.0-tts-0.5b"
         }
       ],
@@ -1200,6 +1202,7 @@
         {
           "label": "English",
           "confirmed_style": false,
+          "voices": true,
           "file_contains": "pocket-tts-english"
         }
       ],
@@ -1266,21 +1269,25 @@
         {
           "label": "1.7B CustomVoice",
           "confirmed_style": true,
+          "voices": true,
           "file_contains": "1.7b-customvoice"
         },
         {
           "label": "1.7B VoiceDesign",
           "confirmed_style": false,
+          "voices": false,
           "file_contains": "1.7b-voicedesign"
         },
         {
           "label": "1.7B Base",
           "confirmed_style": false,
+          "voices": true,
           "file_contains": "1.7b-base"
         },
         {
           "label": "0.6B Base",
           "confirmed_style": false,
+          "voices": true,
           "file_contains": "0.6b-base"
         }
       ],
@@ -1643,7 +1650,7 @@
         "hi"
       ],
       "streaming": false,
-      "clone": false,
+      "clone": true,
       "reference_text": "unused",
       "licence": {
         "name": "Not stated",

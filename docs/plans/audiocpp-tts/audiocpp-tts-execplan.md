@@ -72,8 +72,11 @@ Ownership and boundaries:
       is ready.
 - [ ] Gate G1: owner listening check of server against browser Pocket.
 - [x] Phase 2: Server setting, token, client and discovery (backend). Done
-      2026-11-28 (high risk; Code Review #3 passed after two repair rounds).
-- [ ] Phase 3: The audio.cpp voice on the finalized-speech path (backend).
+      2026-11-28 (high risk; Code Review #3 passed after two repair rounds),
+      commit `686543d74`.
+- [x] Phase 3: The audio.cpp voice on the finalized-speech path (backend).
+      Done 2026-11-28 (high risk; Code Review #3 passed after two repair
+      rounds; its non-blocking revisions go to the final integration review).
 - [ ] Phase 4: The audio.cpp voice in the app (frontend and desktop vault).
 - [ ] Phase 5: Pocket through the server, with browser fallback (needs G1).
 - [ ] Phase 6: Guidance, documentation and ADR.
@@ -282,11 +285,13 @@ Spec decisions D1–D21 are in the
   (schema `animama-audiocpp-families/1`) from audio.cpp v0.9.6's model specs
   and its licence table at the same tag. Per family: display name, languages,
   licence (name, commercial use yes/no/conditional/unclear, link), clone
-  support, whether cloning needs `reference_text`, built-in voice IDs where the
-  spec lists them, known output rate and channels per variant,
+  support (a `clone` task or a TTS `speaker_reference` capability), whether
+  cloning needs `reference_text`, built-in voice IDs where the spec lists them,
   `confirmed_style` variant rules (Qwen3-TTS 1.7B CustomVoice, BreezeTTS 2),
-  and `measured_memory_gb` from the 2026-11-27 bake-off (D15). An unknown
-  family gets defaults: plain text, no memory, the server's own voice list.
+  variants that speak no chosen voice (Qwen3-TTS 1.7B VoiceDesign), and
+  `measured_memory_gb` from the 2026-11-27 bake-off (D15). An unknown family
+  gets defaults: plain text, no memory, its built-in voices only and no clones
+  (revised in Phase 3).
 - **P5 — model identity and rate (Q4; settled in Phases 1 and 2).** Model
   specs declare no output rate, and `include_session_options` returns nothing
   useful, so:
@@ -314,8 +319,16 @@ Spec decisions D1–D21 are in the
     3.0 also needs `template_name=ip`, recorded in the family table); Pocket's
     installed voices go by `voice` name. `/v1/audio/voices` lists presets,
     `voice_dir` WAVs and package voices only when the configured path is a
-    directory. Options a model does not list are never sent: the server refuses
-    an unknown option.
+    directory. For a family the table marks as cloning, such a listed voice is
+    offered and sent as the request's `voice` (Phase 3); the server turns a
+    listed voice file into a cloning reference, which a model that cannot
+    clone ignores, so other families (and unknown ones) are offered only their
+    built-in voices. A voice the route offers goes in the field the model
+    takes; a model can still refuse a voice it needs given differently (for
+    example Qwen3-TTS CustomVoice with a voice file), which ends in a
+    `tts.error`, never another voice.
+    Options a model does not list are never sent: the server refuses an
+    unknown option.
 - **P6 — routes and capability.**
   - `GET /v1/audiocpp`: whether a server is set, reachable, its version, the
     chosen Pocket model, and a reason when not usable.
@@ -339,8 +352,10 @@ Spec decisions D1–D21 are in the
   `audiocpp_unauthorized` (401/403), `audiocpp_model_missing`,
   `audiocpp_model_failed`, `audiocpp_insufficient_memory`, `audiocpp_busy`,
   `audiocpp_stream_failed`, `audiocpp_voice_missing` (a voice the server does
-  not have), `audiocpp_unsupported_server` (unrecognised responses), and for
-  Pocket `pocket_voice_not_on_server`. Transport failures follow one rule
+  not have, or no usable clone equipped), `audiocpp_model_not_chosen` (the
+  Anima's settings name no model; Phase 3), `audiocpp_stream_setup_failed`
+  (any other setup failure; Phase 3), `audiocpp_unsupported_server`
+  (unrecognised responses), and for Pocket `pocket_voice_not_on_server`. Transport failures follow one rule
   (Phase 2): a refused connection is `audiocpp_server_unreachable`, no answer
   within the deadline `audiocpp_busy`, and once a speech reply has begun any
   failure (a stall, a dropped connection, the segment deadline) is
@@ -436,6 +451,14 @@ Spec decisions D1–D21 are in the
   second request to a busy model waited and then succeeded despite a short
   `busy_timeout_ms`, so the client applies its own timeouts; `audiocpp_busy`
   stays for a 503 if one arrives.
+- **P23 — every composition's chat-turn services name the audio.cpp port
+  (Phase 3).** `ChatTurnServices.audiocpp_speech` is part of the shared
+  contract, and the shared dispatch accepts `provider: "audiocpp"` everywhere.
+  A composition without audio.cpp voices returns `None`, which leaves such a
+  turn without speech frames. When the hosted composition adopts this contract
+  at its next repin, its chat-turn services must add `audiocpp_speech`
+  returning `None`; without it, a hosted turn that asks for `audiocpp` would
+  fail inside the stream. Cloud is not changed in this plan (D1).
 
 ## Implementation orientation
 
@@ -976,6 +999,212 @@ Checks: `uv run pytest -q tests/test_anima_chat_sse.py tests/test_chat_sse_golde
 
 Completion: a chat turn with the fake server streams correct frames for both
 rates, every failure is visible, and Gemini is unchanged. Review passes.
+
+#### Phase 3 results (2026-11-28)
+
+Starting source `686543d74` (Phase 2). Implemented as planned:
+
+- **Descriptors.** `FinalizedTtsStreamBootstrap` takes a `FinalizedProvider`:
+  `GeminiFinalizedProvider` (unchanged frames; every Gemini test and golden
+  frame passes unchanged, while its two bootstrap warnings now log the
+  exception type and code instead of its text) and `AudiocppFinalizedProvider`. The run's
+  `output_format` comes from its latest prepared segment, so the paragraph
+  pause is silence at the run's rate. The bootstrap now closes each provider
+  stream when its batch ends or the reply is cancelled.
+- **Port.** `AudiocppSpeechPort` takes the resolved `AudiocppVoiceChoice` whole
+  (model, built-in voice or clone reference and transcript) rather than a
+  `voice_id` string; `ChatTurnServices.audiocpp_speech` is `None` where a
+  composition offers none. The local `server/audiocpp_tts_service.py` reads the
+  saved server once per reply and keeps P5's rule: a model whose format is not
+  cached speaks its first segment as a WAV during preparation, so that segment
+  waits for its whole synthesis. It downmixes stereo, cuts 0.2 s frames at the
+  model's rate, sends a built-in voice as `voice_id` and a server-listed voice
+  as `voice`, limits requests to two at once and flushes audio received before
+  a mid-stream failure.
+- **Dispatch and text.** `audiocpp` joins the dispatch provider values and the
+  server-spoken providers; the Speech section already writes no tags for it.
+  `TaglessSpeechText` (`domain/audio_tags.py`) drops every tag and bracket, as
+  Gemini's preparer does for tags it does not perform.
+- **Voices.** `anima_audiocpp_voice` reads `speech.audiocpp` defensively and
+  refuses a malformed voice entry; a clone is the Anima's equipped Voice
+  content (only the voice slot is read), which must use the
+  `audiocpp-reference-v1` codec (`read_audiocpp_clone`, bounded and
+  re-validated). `content_voice.py` validates the new codec, whose transcript
+  is optional as P12 says, and the optional Pocket `engine_reference`. Package export strips `engine_reference` with
+  `source_sample`, and an Anima package leaves out an audio.cpp clone. Library
+  export cannot select a voice at all (voices are not package roots), so it
+  needs no change.
+- **Records.** Golden transcript `tests/fixtures/chat_sse_golden/tts-audiocpp.sse`;
+  the voice, chat and HTTP API docs describe the provider, codec and codes;
+  the generated client lists `audiocpp` (`local-http` stays 28.0.0 for the PR).
+  The export tests live in `tests/test_audiocpp_voice_content.py` rather than
+  `tests/test_content_package_voice_export.py`.
+
+#### Code Review #1 Findings
+
+Independent `sdlc-reviewer`, high-risk tier, initial round, on code tree
+`ed0707a6` (baseline `686543d74`). It reran every check (669 and 1918 passed),
+drove the real bootstrap and port against the Phase 1 server, and confirmed
+the acceptance criteria apart from F1.
+
+- **P3-R1-F1 (blocking):** the voices route lists the server's presets,
+  cached voices and voice files, but a reply sent a voice only as the
+  `voice_id` option and refused any other, so a listed voice (for example a
+  BreezeTTS 2 preset) always failed with `audiocpp_voice_missing`. The voice
+  docs disagreed with the HTTP API docs.
+- **P3-R1-F2:** every audio.cpp clone needed a transcript, against P12
+  ("required when P4 says the model needs one"), while the speech code handled
+  a missing one.
+- **P3-R1-F3:** `ChatTurnServices.audiocpp_speech` is a new obligation on every
+  composition, and the hosted one lacks it; unrecorded.
+- **P3-R1-F4:** a malformed voice entry spoke the model's default voice,
+  substituting a voice against R7.
+- **P3-R1-F5:** the clone path built the whole loadout to find the voice slot
+  (43–160 ms per reply on the task stack).
+- **P3-R1-F6:** a segment spoken as a WAV arrived as one frame (a 15 s
+  sentence at 44.1 kHz would be about 1.8 MB of base64 in one event).
+- **P3-R1-F7:** the provider `model_id` docstring was inaccurate for audio.cpp;
+  setup-failure frames named `pcm_24000` rather than the run's format;
+  Gemini's bootstrap warnings changed although the records said its behaviour
+  was unchanged.
+- **P3-R1-F8 (optional):** the built-in voice rule was repeated in `tts.py`;
+  the clone file checks repeat the Pocket source-sample check.
+
+#### Code Review #1 Revisions
+
+- **F1, accepted:** one rule for both sides. A voice the model declares goes as
+  the `voice_id` option; any other voice must be one the server lists for the
+  model (asked once per reply) and goes as the request's `voice`. A new test
+  lists every model's voices through the route and speaks each one, checking
+  the field it was sent in. The voice, HTTP API and plan (P5) texts agree.
+- **F2, accepted:** the transcript is optional in the codec; Qwen3-TTS and
+  BreezeTTS 2 still refuse a clone without one. Tests cover a clone without a
+  transcript (valid, read with none) and the refusal.
+- **F3, accepted:** recorded as P23, for the PR's Cloud notes.
+- **F4, accepted:** only an absent voice speaks the model's own voice; any
+  other entry that is not a built-in voice or a clone is refused with
+  `audiocpp_voice_missing`, with tests.
+- **F5, accepted:** `AnimaLoadoutService.voice_item_id` reads only the voice
+  slot's row.
+- **F6, accepted:** the port cuts audio into 0.2 s frames, so a WAV segment
+  arrives as many frames; a test speaks a 1 s WAV as five frames.
+- **F7, accepted:** the docstring is corrected, every bootstrap error frame
+  carries the run's format (Gemini's stay `pcm_24000`), and the results above
+  record the log change, kept because exception text from a provider can name
+  host paths.
+- **F8:** the voice and model ID rules now live in `domain/audiocpp.py` and
+  serve the client, the route and the turn. The clone file checks keep their
+  own codes, because Pocket's diagnostic codes are pinned by existing tests.
+
+#### Code Review #2 Findings
+
+Independent `sdlc-reviewer`, high-risk tier, repair round 1, on code tree
+`2ff01729`. P3-R1-F2, F3, F4, F6 and F7 are resolved and F8 partly; F1 and F5
+are fixed as reported, but their fixes caused two blocking defects. It reran
+every check (671 passed, and 2267 across 145 broader files).
+
+- **P3-R2-F1 (blocking, from the F5 fix):** `voice_item_id` returned any item
+  in the voice slot, where `read_model` kept only valid, parseable ones; an
+  equipped clone that turned invalid gave the catch-all
+  `audiocpp_stream_setup_failed`, or kept speaking although the library
+  showed it unavailable.
+- **P3-R2-F2 (blocking, from the F1 fix):** a server-listed name went as
+  `voice` to any family. audio.cpp lists its voice files for every model and
+  turns a named file into a cloning reference, which a model that cannot clone
+  (Kokoro, for example) ignores, speaking its default voice with no error,
+  against R7.
+- **P3-R2-F3:** the client listed voice names containing `..`, which a reply
+  then refused.
+- **P3-R2-F4:** the client listed model IDs starting with `.`, which the voices
+  route and the Anima setting refuse.
+- **P3-R2-F5:** `finalized_speech.py` still said frames are at least 0.2 s,
+  while audio.cpp cut exact frames in its own code.
+- **P3-R2-F6:** when to ask for the voice list repeated `speech_request`'s
+  branch order.
+- **P3-R2-F7:** no tests for an error frame after a prepared segment carrying
+  the run's format, or for a voice list that fails during a reply.
+- **P3-R2-F8:** records: P5 overstated; P23 before P22; the broad check's
+  description did not reproduce its count; an import alias in a test.
+
+#### Code Review #2 Revisions
+
+All findings were verified and accepted.
+
+- **F1:** a clone counts only when its item is valid, has a revision and
+  parses, as the loadout requires; anything else is `audiocpp_voice_missing`.
+  Tests invalidate an equipped clone two ways (an unparseable descriptor, a
+  stray file) and fail when the check is removed.
+- **F2:** `lists_server_voices` and `voice_route` in `server/audiocpp.py` hold
+  one rule for the voices route and the reply: listed voices only for families
+  the table marks as cloning. Kokoro and an unknown family are now offered
+  only their built-in voices, and a Kokoro reply naming a voice file is
+  refused before any request.
+- **F3, F4:** the client lists only voice names a request may send and only
+  model IDs that pass the shared rule, with a test.
+- **F5:** `pop_exact_pcm_frames` in `finalized_speech.py` serves the port, and
+  the module describes both framings.
+- **F6:** the reply asks for the voice list exactly when `voice_route` says
+  `listed`.
+- **F7:** tests cover a busy refusal after a 44.1 kHz segment (its error names
+  `pcm_44100`) and a voice list that fails during a reply (its code, and no
+  speech request).
+- **F8:** P5 corrected and P23 moved; the check record gives the exact
+  command; the alias is gone.
+
+#### Code Review #3 Findings and Revisions
+
+Independent `sdlc-reviewer`, high-risk tier, repair round 2 (the last), on code
+tree `d8042bee`. P3-R2-F1 to F7 are resolved and F8 partly; no finding blocks.
+It reran every check (677 and 1843 passed), probed the clone validity rule
+with mutations, and drove a family matrix with the fake server and the live
+Phase 1 build. Its non-blocking findings were verified and handled before the
+commit; these changes are covered by the final integration review.
+
+- **P3-R3-F1 (accepted, R7):** Qwen3-TTS 1.7B VoiceDesign speaks only from its
+  instruction and ignores built-in and listed voices, so it was offered voices
+  that let another voice speak. The table now marks that variant as taking no
+  voice (`voices: false`); `takes_voices` makes the route offer none and a
+  reply refuse any, with a test.
+- **P3-R3-F2 (accepted, R5):** XTTS v2 speaks from a reference but declares no
+  `clone` task, so it lost the server's voice files. The generator now counts a
+  TTS `speaker_reference` capability as cloning. VibeVoice declares neither and
+  stays non-cloning, so it is offered only its own voice; a preset that only
+  sets options on a non-cloning family is not offered either (pick its
+  built-in voice instead). Both are recorded limits.
+- **P3-R3-F3 (accepted):** P4 and P5 now describe the unknown-family and
+  offered-voice rules as implemented.
+- **P3-R3-F4 (accepted):** the Pocket model setting uses the shared model ID
+  rule, so a saved choice can always match a listed model; the HTTP API doc
+  and a parametrized test follow.
+- **P3-R3-F5 (accepted):** a test makes a valid clone's projection fail to
+  parse and expects `audiocpp_voice_missing`.
+- **P3-R3-F6 (accepted, R7):** a clone reference no longer goes to a family
+  Animama does not know, which might ignore it; a test covers the refusal.
+
+Phase 3 check record (worktree `stoic-hypatia-5417de`, tree
+`6c39a020a2e2d76a2d57b3fce946192a98ca6848`: `686543d74` plus the Phase 3
+changes after Code Review #3's non-blocking revisions, with this plan file at
+its `686543d74` content; Code Review #3 reran the checks on `d8042bee` with 677
+and 1843 passed):
+
+| Command | Directory | Result |
+|---|---|---|
+| `uv run pytest -q` on the Phase 3 files (`test_anima_chat_sse`, `test_chat_sse_golden`, `test_gemini_tts`, `test_audio_tags`, `test_speech_tags_prompt`, `test_audiocpp_tts`, `test_content_package_voice_export`, `test_audiocpp_voice_content`, `test_pocket_voice_content`, `test_content_package_voice_admission`, `test_anima_creation_voice`, `test_main_structured_response`, the three Phase 2 audio.cpp files, `test_openapi_export`, `test_product_http_inventory`, `test_chat_message_readers_audio_tags`, `test_gemini_voice_samples`, `test_anima_voice_catalog_api`, `test_pocket_voice_set`, `test_non_portable_packages`, `test_content_package_export_review`) (heavy slot) | root | 685 passed |
+| `bash -c 'uv run pytest -q -n 2 $(ls tests/test_*.py \| grep -iE "content\|loadout\|anima_runtime\|chat_\|voice\|tts\|speech\|package\|typed\|dispatch\|options\|portable\|creation")'` (heavy slot) | root | 1846 passed |
+| `tests/test_chat_sse_golden.py` twice without recording | root | 8 passed each time |
+| Each export fix reverted in turn | root | The export test fails both times |
+| `uv run ruff check`; `make format-check` | root | Passed |
+| `uv run mypy src/backend/animama tests` (heavy slot) | root | No issues in 992 files |
+| `uv run --no-sync python scripts/repository-boundary/check-python-imports.py` | root | 0 forbidden edges |
+| `uv run python scripts/models/audiocpp_families.py check --source <pinned v0.9.6 checkout>` | root | 63 families, valid; regenerates identically |
+| `pnpm -s openapi-ts`, then `pnpm -s openapi-ts:check` | `src/frontend` | Generated SDK is current (17 files) |
+| `pnpm -s check` (heavy slot) | `src/frontend` | Passed |
+| `python3 scripts/public-release/check_source.py` | root | Every tracked file covered once |
+| `LocalAudiocppSpeech` against the Phase 1 `bearer_auth` build serving Pocket (scratch harness; heavy slot), rerun after the revisions | root | First segment as a WAV (0.44 s), second streamed (0.16 s), both `pcm_24000` and `done`; unknown model refused `audiocpp_model_missing`; missing voice ends with `audiocpp_voice_missing`; the token absent from the server log |
+
+Unrun: the full pre-push suite (P17), a whole chat turn against a real server
+(Phase 4's manual check), and the browser playing `pcm_<rate>` frames
+(Phase 4).
 
 ### Phase 4: The audio.cpp voice in the app (frontend and desktop vault)
 

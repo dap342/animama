@@ -27,7 +27,7 @@ from animama.app.services.audiocpp_settings_service import (
     AudiocppSettingsError,
     AudiocppSettingsService,
 )
-from animama.domain.audiocpp import POCKET_FAMILY, AudiocppServerSettings
+from animama.domain.audiocpp import AUDIOCPP_MODEL_ID_PATTERN, POCKET_FAMILY, AudiocppServerSettings
 from animama.domain.request_principal import RequestPrincipal
 from animama.server.audiocpp import (
     AUDIOCPP_ORIGIN_CREDENTIAL_ENV,
@@ -38,7 +38,9 @@ from animama.server.audiocpp import (
     confirmed_style,
     discover,
     family_for,
+    lists_server_voices,
     reset_discovery_cache,
+    takes_voices,
 )
 from animama.server.deps import get_async_session, get_current_principal
 from animama.server.schemas.audiocpp import (
@@ -173,12 +175,14 @@ async def list_audiocpp_models(
 
 @router.get("/v1/audiocpp/models/{model_id}/voices", response_model=PyAudiocppVoices)
 async def list_audiocpp_voices(
-    model_id: Annotated[str, Path(pattern=r"^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}$")],
+    model_id: Annotated[str, Path(pattern=AUDIOCPP_MODEL_ID_PATTERN)],
     request: Request,
     _principal: Annotated[RequestPrincipal, Depends(get_current_principal)],
     session: Annotated[AsyncSession, Depends(get_async_session)],
 ) -> PyAudiocppVoices:
-    """The model's built-in voices, then any presets or voice files the server lists for it."""
+    """The voices a reply can speak with this model: its built-in voices (sent as the ``voice_id``
+    option), then, for a family Animama knows can clone, the presets, cached voices and voice files
+    the server lists (sent as ``voice``)."""
 
     settings = await _saved(session)
     try:
@@ -186,12 +190,13 @@ async def list_audiocpp_voices(
         model = next((m for m in discovery.models if m.id == model_id), None)
         if model is None:
             raise AudiocppError(AUDIOCPP_MODEL_MISSING)
-        listed = await audiocpp_client(request.app, settings).voices(model_id)
+        listed = await audiocpp_client(request.app, settings).voices(model_id) if lists_server_voices(model) else ()
     except AudiocppError as exc:
         raise _upstream_error(exc) from None
     except Exception as exc:  # A misbehaving server answers with a code, never a 500.
         raise _upstream_error(AudiocppError(AUDIOCPP_UNSUPPORTED_SERVER)) from exc
-    voices = list(dict.fromkeys([*model.voice_ids, *listed]))
+    # A model that speaks only from its instruction is offered no voice.
+    voices = list(dict.fromkeys([*model.voice_ids, *listed])) if takes_voices(model) else []
     return PyAudiocppVoices(model_id=model_id, voices=voices)
 
 

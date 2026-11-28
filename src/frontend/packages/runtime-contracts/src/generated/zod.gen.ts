@@ -1863,7 +1863,8 @@ export const zPyAnimaTtsRunOptions = z.object({
             'browser',
             'pocket_tts',
             'elevenlabs',
-            'gemini'
+            'gemini',
+            'audiocpp'
         ]),
         z.null()
     ])),

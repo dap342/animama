@@ -189,7 +189,7 @@ def _normalize_tts_options(value: object) -> DirectChatTtsOptions | None:
         normalized["enabled"] = enabled
 
     provider = value.get("provider")
-    if provider in {"browser", "pocket_tts", "elevenlabs", "gemini"}:
+    if provider in {"browser", "pocket_tts", "elevenlabs", "gemini", "audiocpp"}:
         normalized["provider"] = provider
 
     transport = value.get("transport")

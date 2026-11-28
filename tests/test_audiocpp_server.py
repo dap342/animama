@@ -285,12 +285,14 @@ def test_the_family_table_names_the_two_confirmed_style_models() -> None:
     assert families["ming3_tts"].builtin_voice_with == {"template_name": "ip"}
 
 
-async def test_an_invalid_pocket_model_id_is_refused(async_session, tmp_path) -> None:
+@pytest.mark.parametrize("pocket_model_id", ["../pocket", ".pocket", "a..b", "a/b"])
+async def test_an_invalid_pocket_model_id_is_refused(async_session, tmp_path, pocket_model_id) -> None:
     async with local_client(_app(async_session, tmp_path)) as client:
         refused = await client.put(
-            "/v1/audiocpp/server", json={"base_url": "http://127.0.0.1:8080", "pocket_model_id": "../pocket"}
+            "/v1/audiocpp/server", json={"base_url": "http://127.0.0.1:8080", "pocket_model_id": pocket_model_id}
         )
 
+    # The same rule decides which model IDs discovery lists, so a saved choice can always match one.
     assert refused.status_code == 400
     assert refused.json()["detail"]["code"] == "invalid_model_id"
 

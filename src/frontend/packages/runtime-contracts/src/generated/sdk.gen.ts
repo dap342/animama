@@ -649,7 +649,9 @@ export const listAudiocppModelsV1AudiocppModelsGet = <ThrowOnError extends boole
 /**
  * List Audiocpp Voices
  *
- * The model's built-in voices, then any presets or voice files the server lists for it.
+ * The voices a reply can speak with this model: its built-in voices (sent as the ``voice_id``
+ * option), then, for a family Animama knows can clone, the presets, cached voices and voice files
+ * the server lists (sent as ``voice``).
  */
 export const listAudiocppVoicesV1AudiocppModelsModelIdVoicesGet = <ThrowOnError extends boolean = false>(options: Options<ListAudiocppVoicesV1AudiocppModelsModelIdVoicesGetData, ThrowOnError>) => (options.client ?? client).get<ListAudiocppVoicesV1AudiocppModelsModelIdVoicesGetResponses, ListAudiocppVoicesV1AudiocppModelsModelIdVoicesGetErrors, ThrowOnError>({
     requestValidator: async (data) => await zListAudiocppVoicesV1AudiocppModelsModelIdVoicesGetData.parseAsync(data),

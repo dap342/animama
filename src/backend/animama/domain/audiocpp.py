@@ -12,6 +12,7 @@ on an M5 Mac for the exact files measured.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -22,6 +23,21 @@ from typing import Any
 
 AUDIOCPP_FAMILY_TABLE = "audiocpp-families.v1.json"
 POCKET_FAMILY = "pocket_tts"
+AUDIOCPP_MODEL_ID_PATTERN = r"^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}$"
+"""A server model ID: ASCII letters, digits, ``_``, ``.`` and ``-``, not starting with ``.``."""
+_MODEL_ID = re.compile(AUDIOCPP_MODEL_ID_PATTERN)
+_BUILTIN_VOICE_ID = re.compile(r"^[\w.-]{1,128}$")
+
+
+def is_audiocpp_model_id(value: object) -> bool:
+    return isinstance(value, str) and bool(_MODEL_ID.fullmatch(value)) and ".." not in value
+
+
+def is_builtin_voice_id(value: object) -> bool:
+    """A built-in voice ID: a preset key, never a file, so letters of any script are allowed
+    (Ming 3.0 Audio Tiny names some voices in Chinese); separators and ``..`` are not."""
+
+    return isinstance(value, str) and bool(_BUILTIN_VOICE_ID.fullmatch(value)) and ".." not in value
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,6 +57,8 @@ class AudiocppVariant:
     label: str | None = None
     confirmed_style: bool = False
     """Whether the variant treats an instruction as delivery style (spec R6)."""
+    voices: bool = True
+    """Whether the variant speaks a chosen voice; a VoiceDesign model speaks only from its instruction."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,6 +118,7 @@ def _family(name: str, entry: dict[str, Any]) -> AudiocppFamily:
                 file_contains=str(variant["file_contains"]),
                 label=variant.get("label"),
                 confirmed_style=bool(variant.get("confirmed_style")),
+                voices=bool(variant.get("voices", True)),
             )
             for variant in entry.get("variants", [])
         ),
@@ -119,9 +138,12 @@ def load_audiocpp_families() -> Mapping[str, AudiocppFamily]:
 
 __all__ = [
     "AUDIOCPP_FAMILY_TABLE",
+    "AUDIOCPP_MODEL_ID_PATTERN",
     "POCKET_FAMILY",
     "AudiocppFamily",
     "AudiocppServerSettings",
     "AudiocppVariant",
+    "is_audiocpp_model_id",
+    "is_builtin_voice_id",
     "load_audiocpp_families",
 ]

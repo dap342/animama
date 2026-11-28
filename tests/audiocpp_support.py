@@ -150,6 +150,8 @@ class FakeAudiocppServer:
     token: str | None = None
     voices: dict[str, list[str]] = field(default_factory=dict)
     formats: dict[str, tuple[int, int]] = field(default_factory=lambda: {"ming": (44_100, 1)})
+    seconds: float = 0.2
+    """How long each spoken segment is."""
     speech: Callable[[dict[str, Any]], httpx.Response] | None = None
     requests: list[httpx.Request] = field(default_factory=list)
 
@@ -189,7 +191,7 @@ class FakeAudiocppServer:
             message = f"unknown model id: {body.get('model')}"
             return httpx.Response(500, json={"error": {"message": message, "type": "server_error"}})
         rate, channels = self.formats.get(model["id"], (24_000, 1))
-        wav = wav_bytes(rate=rate, channels=channels)
+        wav = wav_bytes(rate=rate, channels=channels, seconds=self.seconds)
         if body.get("stream_format") == "sse":
             if model["mode"] != "streaming":
                 message = "speech streaming requires a model configured with mode=streaming"
