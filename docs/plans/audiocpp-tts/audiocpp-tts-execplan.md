@@ -68,9 +68,11 @@ Ownership and boundaries:
 ## Progress
 
 - [x] Phase 1: Server contract proofs. Done 2026-11-28 (light; covered by
-      the final integration review). G1's listening page is ready.
+      the final integration review), commit `4f5464054`. G1's listening page
+      is ready.
 - [ ] Gate G1: owner listening check of server against browser Pocket.
-- [ ] Phase 2: Server setting, token, client and discovery (backend).
+- [x] Phase 2: Server setting, token, client and discovery (backend). Done
+      2026-11-28 (high risk; Code Review #3 passed after two repair rounds).
 - [ ] Phase 3: The audio.cpp voice on the finalized-speech path (backend).
 - [ ] Phase 4: The audio.cpp voice in the app (frontend and desktop vault).
 - [ ] Phase 5: Pocket through the server, with browser fallback (needs G1).
@@ -215,6 +217,27 @@ relative to the owning package unless stated.
 - **Request validation.** The browser's zod request validation rejects new
   dispatch values until the client is regenerated.
 
+**Phase 2 (2026-11-28):**
+
+- **httpx decodes before a caller sees bytes.** A reply that declares a
+  content encoding is decoded inside `aiter_bytes()`, and brotli or stacked
+  gzip can expand a few hundred bytes into hundreds of MiB before a byte cap
+  applies. The client asks for `identity`, refuses encoded replies unread and
+  reads `aiter_raw()`. audio.cpp v0.9.6 never compresses.
+- **Mock replies arrive pre-read.** httpx reads a `Response` built from
+  `content=` or `json=` at once, which a reply from a connection never is, so
+  tests through a plain `MockTransport` skipped the real read path. The fake
+  server streams its replies (`StreamedTransport`).
+- **A timeout cannot span an async generator's yields.** The stream bounds each
+  wait separately with `asyncio.wait_for`; whole-exchange `asyncio.timeout` is
+  used only in plain coroutines.
+- **Request parameters can be typed as path lists.** v0.9.6's option types
+  include `path_list` and `audio_path_list`, and some TTS request options name
+  files to write (`export_voice_state_file`). Every TTS request option in the
+  pinned specs declares a type, so discovery keeps only safe types.
+- **Some built-in voices have non-ASCII names.** Ming 3.0 Audio Tiny names 6
+  of its 484 voices in Chinese.
+
 ## Decision Log
 
 Spec decisions D1–D21 are in the
@@ -222,30 +245,38 @@ Spec decisions D1–D21 are in the
 (proposed in this plan; the owner's approval of the plan accepts them):
 
 - **P1 — storage.** Migration `0005_audiocpp_server` adds a single-row
-  `audiocpp_server_settings` table: `base_url` (nullable) and
-  `pocket_model_id` (nullable). The URL must pass `normalize_base_url` and
+  `audiocpp_server_settings` table: `base_url` (required) and
+  `pocket_model_id` (nullable). The URL must pass `normalize_base_url`, contain
+  no whitespace or control characters, name a DNS host or IP address and pass
   `is_this_computer(canonical_origin(url))`; anything else is refused with a
-  clear code. Clearing the URL turns the feature off.
-- **P2 — the token is a deliverable credential.** `AUDIOCPP_API_TOKEN` joins
-  `ELEVENLABS_API_KEY` and `GEMINI_API_KEY`:
-  - on desktop, a vault entry `audiocpp` delivered to the backend like the
-    others, applied without a restart;
-  - on self-host, an environment variable passed through Compose;
-  - read only by the audio.cpp client, sent only when the request's origin is
-    the saved server's canonical origin (the same origin rule as connection
-    keys), never logged and never returned to the browser, which sees only
-    whether it is set;
-  - not nameable by owner model connections.
+  clear code. `DELETE /v1/audiocpp/server` removes the row, which turns the
+  feature off.
+- **P2 — the token is a managed credential (revised in Phase 2).** The token
+  is `ANIMAMA_CONNECTION_AUDIOCPP_API_KEY`, inside the managed connection
+  namespace the web search key already uses, so the desktop vault stores it with
+  the origin it was entered for (`ANIMAMA_CONNECTION_AUDIOCPP_ORIGIN`) and no
+  vault code changes; a self-hosted operator sets both names. It is sent only
+  when `key_refusal` finds the saved server's address has exactly that origin,
+  never logged, never returned (the API reports `configured`, `not_set`,
+  `other_address` or `no_origin`), and no owner model connection may name it. Connection ids
+  are `c_<hex>`, so no generated connection key can collide with it.
 - **P3 — client.** `adapters/voice/audiocpp_client.py`, an httpx client for
   `/health`, `/v1/models`, `/v1/audio/voices` and SSE `/v1/audio/speech`:
-  - bearer token when set; connect and read timeouts; a per-request
-    `busy_timeout_ms` of 30 s;
+  - bearer token when set; no proxies from the environment and no redirects;
+  - its own deadlines rather than the server's busy answer (P22): 5 s for a
+    discovery exchange and 300 s for one speech segment, from the request to
+    the last byte (revised in Phase 2);
+  - asks for uncompressed replies and refuses any reply with a content
+    encoding before reading it, since httpx decodes before a byte cap applies
+    (revised in Phase 2);
   - parses SSE into PCM16 chunks, done and error;
   - bounds every response: model and voice lists by count and size, audio per
-    request by duration (2 minutes) and bytes, base64 by size;
+    request by duration (2 minutes) and bytes, an event line by size, the
+    events per segment by count, and an error body to 64 KiB;
   - maps failures to codes (P7);
-  - never sends a path-valued field; a unit test asserts every request body
-    against an allowlist of fields.
+  - never sends a path-valued field: request fields and option names are
+    allowlisted, voice, template and language values must be names, and a unit
+    test asserts every request body against the allowlist.
 - **P4 — family metadata.** `scripts/models/audiocpp_families.py`
   (`generate`/`check`) writes `src/backend/animama/resources/audiocpp-families.v1.json`
   (schema `animama-audiocpp-families/1`) from audio.cpp v0.9.6's model specs
@@ -256,37 +287,64 @@ Spec decisions D1–D21 are in the
   `confirmed_style` variant rules (Qwen3-TTS 1.7B CustomVoice, BreezeTTS 2),
   and `measured_memory_gb` from the 2026-11-27 bake-off (D15). An unknown
   family gets defaults: plain text, no memory, the server's own voice list.
-- **P5 — model identity and rate (Q4; settled in Phase 1).** Model specs
-  declare no output rate, and `include_session_options` returns nothing useful,
-  so:
-  - **Rate and channels:** probe each model once with a short non-streamed
-    request, read the WAV header, and cache the result per server version,
-    model ID and path. When the model's parameters include `max_tokens` or
-    `max_frames`, the probe caps them, because one model ran a one-word probe
-    for 19 s (Ming 3.0's default voice produced 37.8 s of audio for "Hi.").
+- **P5 — model identity and rate (Q4; settled in Phases 1 and 2).** Model
+  specs declare no output rate, and `include_session_options` returns nothing
+  useful, so:
+  - **Rate and channels:** learned from a WAV reply, which a non-streamed
+    request returns even from a streaming-mode model. The first segment of a
+    run on a model whose format is not cached is requested as a WAV and its
+    format cached per server version, model ID and file name; later segments
+    stream. No separate probe synthesis is needed (a one-word probe ran 19 s on
+    Ming 3.0's default voice).
   - **Variant for R6:** the family plus the model file's name: `qwen3_tts`
-    whose file name contains `customvoice`, or `breeze_tts`. Anything else gets
-    plain text.
+    whose file name contains `1.7b-customvoice`, or `breeze_tts` whose file
+    name contains `breeze-tts-2`, and only when the model accepts an
+    `instruct` option. Anything else gets plain text.
+  - **Memory (D15):** shown only for the exact file measured (name and
+    quantization); another quantization of the same model shows none.
+  - **Options:** only an allowlist Animama sends (`voice_id`,
+    `template_name`, `language`, `instruct`, `max_tokens`, `max_frames`), and
+    only when the model lists it. Discovery keeps only parameters of types that
+    never name a path (`bool`, `int`, `float`, `string`, `enum`, `string_list`,
+    `float_list`). A built-in voice ID may use letters of any script (Ming 3.0
+    Audio Tiny names some voices in Chinese) but no separator or `..`; a
+    file-backed voice name (Pocket's) stays ASCII.
   - **Built-in voices:** the `voice_id` enum in the model's request parameters
-    (`GET /v1/models?include_params=true`); `/v1/audio/voices` lists presets,
+    (`GET /v1/models?include_params=true`), sent as the `voice_id` option (Ming
+    3.0 also needs `template_name=ip`, recorded in the family table); Pocket's
+    installed voices go by `voice` name. `/v1/audio/voices` lists presets,
     `voice_dir` WAVs and package voices only when the configured path is a
-    directory.
+    directory. Options a model does not list are never sent: the server refuses
+    an unknown option.
 - **P6 — routes and capability.**
   - `GET /v1/audiocpp`: whether a server is set, reachable, its version, the
     chosen Pocket model, and a reason when not usable.
-  - `PUT /v1/audiocpp/server`: set or clear the address and the Pocket model.
+  - `PUT /v1/audiocpp/server`: set the address and the Pocket model;
+    `DELETE /v1/audiocpp/server` clears both.
   - `GET /v1/audiocpp/models`: the server's text-to-speech models enriched
     from P4 (Pocket models listed separately for the Pocket choice).
   - `GET /v1/audiocpp/models/{id}/voices`: the model's voices.
   - A local-only `audiocpp_tts` runtime capability (`configured`, `reachable`,
-    `pocket_ready`, `reason`), read per request with a short cache. Hosted
-    admission refuses it, like `gemini_tts`.
-  - `contracts/versions.json` `local-http` is bumped once for the PR.
+    `pocket_ready`, `reason`), read per request with a short cache keyed by
+    address and credential generation; discovery uses short timeouts, and any
+    failure becomes a reason, never an error. Hosted admission refuses it,
+    like `gemini_tts` (Phase 4).
+  - The routes have disposition `local` in `product_http/inventory.py`, like the
+    Gemini voice samples, so the hosted capability fixture
+    (`contracts/runtime-capabilities/hosted.json`) stays unchanged (revised in
+    Phase 2).
+  - `contracts/versions.json` `local-http` is bumped once for the PR (28.0.0,
+    with `runtime-contracts` 0.28.0).
 - **P7 — error codes.** `audiocpp_server_not_set`, `audiocpp_server_unreachable`,
   `audiocpp_unauthorized` (401/403), `audiocpp_model_missing`,
   `audiocpp_model_failed`, `audiocpp_insufficient_memory`, `audiocpp_busy`,
-  `audiocpp_stream_failed`, `audiocpp_unsupported_server` (unrecognised
-  responses), and for Pocket `pocket_voice_not_on_server`.
+  `audiocpp_stream_failed`, `audiocpp_voice_missing` (a voice the server does
+  not have), `audiocpp_unsupported_server` (unrecognised responses), and for
+  Pocket `pocket_voice_not_on_server`. Transport failures follow one rule
+  (Phase 2): a refused connection is `audiocpp_server_unreachable`, no answer
+  within the deadline `audiocpp_busy`, and once a speech reply has begun any
+  failure (a stall, a dropped connection, the segment deadline) is
+  `audiocpp_stream_failed`.
 - **P8 — native sample rate in the frames.** Frames declare
   `output_format: pcm_<rate>`, mono s16le. The backend downmixes stereo and
   frames by the run's rate; silence is generated at that rate; the browser
@@ -602,10 +660,11 @@ Steps:
 
 1. **Migration and storage.** `0005_audiocpp_server` with its ORM model,
    repository and service (P1).
-2. **Token.** `AUDIOCPP_API_TOKEN` as a deliverable credential (P2): the
-   credential store, desktop delivery (`PUT /_desktop/credentials` accepts
-   it), the origin rule, Compose passthrough, and exclusion from owner model
-   connections.
+2. **Token.** The managed key `ANIMAMA_CONNECTION_AUDIOCPP_API_KEY` with its
+   origin (P2, revised in Phase 2): the credential store, desktop delivery
+   (`PUT /_desktop/credentials` accepts it), the origin rule and exclusion
+   from owner model connections. Compose already passes managed keys through
+   `ANIMAMA_CONNECTION_KEYS_FILE`.
 3. **Client.** `adapters/voice/audiocpp_client.py` (P3).
 4. **Family metadata.** `scripts/models/audiocpp_families.py` and
    `resources/audiocpp-families.v1.json` (P4).
@@ -644,6 +703,221 @@ Checks: `uv run pytest -q tests/test_audiocpp_server.py tests/test_audiocpp_clie
 
 Completion: the backend reaches a fake server with and without a token,
 reports every reason, and lists models and voices. Review passes.
+
+#### Phase 2 results (2026-11-28)
+
+Starting source `4f5464054` (Phase 1). Implemented as planned, with the
+revisions to P2, P5 and P6 recorded above:
+
+- **Storage.** Migration `0005_audiocpp_server` (revision
+  `audiocpp_server_20261128`) adds the single-row `audiocpp_server_settings`;
+  `ORMAudiocppServerSettings`, its port, repository and
+  `AudiocppSettingsService` (address on this computer only, Pocket model ID).
+- **Token.** `AUDIOCPP_MANAGED_CREDENTIAL_ENV` in the credential store;
+  excluded from owner model connections, loaded at startup, deliverable by the
+  desktop vault.
+- **Client.** `adapters/voice/audiocpp_client.py`: health, models (with request
+  parameters), voices, WAV synthesis and SSE streaming; allowlisted request
+  fields, voice-name and option-name checks, bounded responses, no proxies or
+  redirects, and `audiocpp_*` codes without the server's text.
+- **Family table.** `scripts/models/audiocpp_families.py` and
+  `resources/audiocpp-families.v1.json` (63 families from audio.cpp v0.9.6;
+  18 supported and streaming), loaded by `domain/audiocpp.py`.
+- **Composition and API.** `server/audiocpp.py` (token origin rule, 5 s
+  discovery cache, status, Pocket model choice, confirmed-style rule),
+  `server/routers/audiocpp.py` and `server/schemas/audiocpp.py`; routes mounted
+  only by `create_local_app` and listed as `local` in the route inventory; the
+  `audiocpp_tts` runtime capability. `local-http` 28.0.0 and
+  `runtime-contracts` 0.28.0 with the regenerated client; the versions in
+  `contracts/hosted-web.md` follow. Its `audiocpp_tts` row lands in Phase 4
+  with the hosted adapter's refusal. The HTTP API and data model docs describe
+  the routes, capability and table.
+
+#### Code Review #1 Findings
+
+Independent `sdlc-reviewer`, high-risk tier, initial round, on the working tree
+`4d425a1a` (baseline `4f5464054`). It reran every recorded check (361 passed)
+and probed the client with scratch scripts outside the repository.
+
+- **P2-R1-F1 (blocking):** the option check refused name endings, so
+  path-valued options from the pinned specs passed (`lora`, `g2p_library`,
+  `target_voice`, `source_audio`, `voice_samples`, `model_gguf`, bare `path`
+  and others). Phase 3 sends options the model lists, so a host path could
+  reach a server with no security model.
+- **P2-R1-F2 (blocking):** four reads were unbounded: error bodies (discovery
+  and stream), the WAV reply (read whole before the size check), an SSE line
+  without a newline, and an endless stream of non-audio events.
+- **P2-R1-F3 (blocking):** an exception other than `AudiocppError` escaped
+  discovery, so capabilities, `GET /v1/audiocpp` and `PUT` answered 500 and
+  the app could not be entered: a tab in the saved address (`httpx.InvalidURL`)
+  or a deeply nested reply (`RecursionError`).
+- **P2-R1-F4 (blocking):** variant markers were broader than what was measured
+  or confirmed: one memory figure covered bf16, q8_0 and q4_0 files, and
+  `customvoice` would mark a 0.6B CustomVoice as confirmed style.
+- **P2-R1-F5:** a test reached real sockets (no default transport).
+- **P2-R1-F6:** any safetensors error mapped to `audiocpp_voice_missing`
+  (model-weight errors too), and a failing `/health` or `/v1/models` mapped to
+  `audiocpp_model_failed`.
+- **P2-R1-F7:** a token saved without its origin was reported as
+  `other_address`.
+- **P2-R1-F8:** `AUDIOCPP_POCKET_MODEL_NOT_CHOSEN` was unused; two Pocket
+  models with none chosen gave `pocket_ready: false` and no reason.
+- **P2-R1-F9:** the cache key held whether a token existed, so a corrected
+  token waited up to 5 s.
+- **P2-R1-F10:** a silent server delayed capability reads by up to 10 s, and a
+  server that answered `/health` but refused the token lost its version.
+- **P2-R1-F11:** missing tests: the capability absent without
+  `audiocpp_enabled`, delivery without a restart, a malformed SSE event, and
+  the family script's `validate()`.
+- **P2-R1-F12:** records: the `hosted-web.md` row claimed a refusal that
+  Phase 4 adds; `http-api.md` lacked `invalid_model_id`; P1 and P6 still
+  described a nullable address cleared by `PUT`.
+- **P2-R1-F13 (hardening):** `is_this_computer` accepts names such as
+  `evil.com\.localhost`, which httpx passes to the resolver unchanged.
+
+#### Code Review #1 Revisions
+
+All findings were verified and accepted.
+
+- **F1:** the client sends only the allowlist `SENT_OPTIONS` (`voice_id`,
+  `template_name`, `language`, `instruct`, `max_tokens`, `max_frames`) and
+  drops parameters typed `path` or `audio_path` from discovery. The request
+  test refuses every name the review listed.
+- **F2:** error bodies are read up to 64 KiB, the WAV reply streams under the
+  PCM cap, SSE lines are split from bytes with an 8 MiB limit, and a stream
+  stops after 100,000 events or a 300 s segment deadline. A test covers each
+  path with a 64 MiB counting body.
+- **F3:** the settings refuse whitespace and control characters and require a
+  DNS name or IP address; the client maps `httpx.InvalidURL` and
+  `RecursionError` to codes; discovery turns any other exception into
+  `audiocpp_unsupported_server` and logs only its type. Tests cover both inputs
+  end to end.
+- **F4:** the family table separates `variants` (label and confirmed style by
+  marker; Qwen's is `1.7b-customvoice`) from `measured` (exact lowercase file
+  names). `validate()` requires exactly the two confirmed variants. Tests
+  cover a bf16 file (no memory), a 0.6B CustomVoice (not confirmed) and a
+  1.7B Base (labelled, not confirmed).
+- **F5:** `_app()` installs a refusing transport by default.
+- **F6:** only "failed to open safetensors file" under `embeddings/` means a
+  missing voice; a discovery failure is `audiocpp_unsupported_server`.
+- **F7:** the token state adds `no_origin`.
+- **F8:** status gains `pocket_reason` (`audiocpp_no_pocket_model`,
+  `audiocpp_pocket_model_missing`, `audiocpp_pocket_model_not_chosen`).
+- **F9:** the cache key includes the credential generation; a test fails when
+  the generation is removed from the key.
+- **F10:** discovery uses a 3 s timeout (1 s connect) and keeps the health
+  result when the model list fails, so a refused token still shows the
+  version.
+- **F11:** added the four tests, including `tests/test_audiocpp_families.py`.
+- **F12:** the `hosted-web.md` row moves to Phase 4 with the refusal (Phase 4
+  step 6 says so); `http-api.md` documents `invalid_model_id`,
+  `pocket_reason` and the four token states; P1, P5 and P6 match the code.
+  Phase 4 now names the managed key and `tests/runtime-ipc.test.ts`.
+- **F13:** the settings require a valid DNS name or IP address, so the
+  example is refused with `invalid_base_url`.
+
+#### Code Review #2 Findings
+
+Independent `sdlc-reviewer`, high-risk tier, repair round 1, on code tree
+`c0f10771` (baseline `4f5464054`). It reran every check (415 passed) and probed
+the client. P2-R1-F1 and F3 to F13 are resolved; F2 is partly resolved.
+
+- **P2-R2-F1 (blocking):** the byte caps applied after content decoding. httpx
+  decodes a declared `Content-Encoding` before any cap, so a 405-byte brotli or
+  590-byte stacked-gzip reply allocated about 256 MiB in `models()`,
+  `synthesize()` and `stream()`, and the capability probe could repeat it every
+  5 s.
+- **P2-R2-F2:** the segment deadline was checked only when a whole line
+  arrived, and `synthesize()` and discovery had no overall deadline, so a
+  server sending a byte at a time without a newline kept an exchange open.
+- **P2-R2-F3:** parameters typed `path_list` or `audio_path_list` (for example
+  Ming 3.0's `speaker_embedding_file`) still reached `AudiocppModel.options`;
+  `speech_body` refused them.
+- **P2-R2-F4 (note for Phase 3):** option values were checked only by length;
+  `voice_id` will come from Anima preferences.
+
+#### Code Review #2 Revisions
+
+All findings were verified and accepted.
+
+- **F1:** requests send `Accept-Encoding: identity`, a reply with any content
+  encoding is refused before its body is read (`audiocpp_unsupported_server`;
+  an encoded error body is classified by its status), and bodies are read raw.
+  Tests send a gzip body that would expand to 64 MiB to each call and assert
+  that no byte was read. The reviewer's probe now reads 0 bytes with no memory
+  growth.
+- **F2:** discovery exchanges have a 5 s overall deadline and a WAV segment
+  300 s. A stream bounds its request and headers and every wait for bytes by
+  the segment deadline; each wait is bounded separately, because a timeout
+  cannot span the generator's yields. An error body gets 5 s. The WAV
+  request's read timeout rises to 300 s so a slow non-streaming model is not
+  cut off at 120 s (R7). Tests trickle bytes without newlines, comment lines,
+  a stalled response and slow discovery replies; each fails within 2 s of its
+  patched deadline. Concurrent probes during one slow discovery remain, now
+  each bounded.
+- **F3:** discovery keeps only parameters of types that never name a path
+  (`bool`, `int`, `float`, `string`, `enum`, `string_list`, `float_list`);
+  path types, their lists, untyped and unknown types are dropped. All
+  text-to-speech request parameters in the pinned specs declare a type.
+- **F4:** `voice_id`, `template_name` and `language` values must be names,
+  `max_tokens` and `max_frames` positive counts, and `instruct` a sentence of
+  1 to 4000 characters. Phase 3 still checks a voice against the model's list.
+- P3 in the Decision Log now describes the deadlines and the encoding rule.
+
+#### Code Review #3 Findings and Revisions
+
+Independent `sdlc-reviewer`, high-risk tier, repair round 2 (the last), on
+code tree `5a0cb2d8`. P2-R2-F1 to F4 are resolved, and no finding blocks. It
+probed real loopback sockets: a 256 MiB brotli body was refused with a 0.3 MiB
+peak, every deadline case ended on time with the connection closed, and seven
+cancellation scenarios left no connection, task or warning behind. The
+non-blocking findings were verified and handled before the commit:
+
+- **P2-R3-F1 (accepted):** after a speech reply began, a stall gave
+  `audiocpp_busy` and a dropped connection `audiocpp_server_unreachable`, and
+  the rule was written nowhere. Any failure after the reply began is now
+  `audiocpp_stream_failed`; no answer within the deadline stays
+  `audiocpp_busy`. The module docstring and P7 state the rule, and tests cover
+  a lost connection and a trickling WAV after headers, and a WAV whose headers
+  never come.
+- **P2-R3-F2 (accepted):** an error body that broke off mid-read raised an
+  httpx error and became `audiocpp_server_unreachable`. Such a body is now
+  classified by its status, with a test for 503 and 500.
+- **P2-R3-F3 (accepted):** successful tests used replies httpx had read in
+  advance, so the read path to a body's natural end was never exercised. The
+  fake server's `StreamedTransport` now delivers every reply in small chunks,
+  as a connection does. The client lost its branch for pre-read bodies; such a
+  reply now counts as unsupported. New tests read replies split into 7-byte
+  pieces, a stream ending without `[DONE]` or a final newline, and a chunked
+  44.1 kHz stereo WAV.
+- **P2-R3-F4 (accepted):** a parameter whose `type` was a list raised
+  `TypeError`; non-string types are now skipped, with a test.
+- **P2-R3-F5 (accepted):** P5 now states the safe-type allowlist.
+- **P2-R3-F6 (accepted):** Ming 3.0 Audio Tiny names 6 of its 484 voices in
+  Chinese, which the ASCII name rule dropped. A built-in voice ID is a preset
+  key, not a file, so it may now use letters of any script but no separator or
+  `..`; Pocket's file-backed voice names stay ASCII. A test covers both.
+
+Phase 2 check record (worktree `stoic-hypatia-5417de`, tree
+`c51c7135c253a8a0bae2049e3ad13aaa0331f65e`: `4f5464054` plus the Phase 2
+changes after Code Review #3's non-blocking fixes, with this plan file at its
+`4f5464054` content; Code Review #3 reran the checks on `5a0cb2d8` with 434
+passed):
+
+| Command | Directory | Result |
+|---|---|---|
+| `uv run pytest -q tests/test_audiocpp_server.py tests/test_audiocpp_client.py tests/test_audiocpp_families.py tests/test_product_http_inventory.py tests/test_runtime_capabilities.py tests/test_openapi_export.py tests/test_alembic_fresh_install.py tests/test_web_search_api.py tests/test_web_search_backends.py tests/test_desktop_credentials_route.py tests/test_model_key_destinations.py tests/test_local_http_admission.py tests/live/test_audiocpp_contract.py` (heavy slot) | root | 444 passed, 11 skipped (live, no server) |
+| `uv run ruff check`; `make format-check` | root | Passed |
+| `uv run mypy src/backend/animama tests` (heavy slot) | root | No issues in 989 files |
+| `uv run --no-sync python scripts/repository-boundary/check-python-imports.py` | root | 0 forbidden edges |
+| `uv run python scripts/models/audiocpp_families.py check --source <pinned v0.9.6 checkout>` | root | 63 families, valid; regenerates identically |
+| `pnpm -s openapi-ts`, then `pnpm -s openapi-ts:check` | `src/frontend` | Generated SDK is current (17 files) |
+| `python3 scripts/public-release/check_source.py` | root | Every tracked file covered once |
+| Client smoke against the Phase 1 `bearer_auth` build serving Pocket (offline and streaming; heavy slot), rerun on the final tree | root | Health, models with options, WAV 24 kHz mono in 0.34 s, stream first audio 0.10 s; unknown model `audiocpp_model_missing`, missing voice `audiocpp_voice_missing`, no token `audiocpp_unauthorized`; the token absent from the server log |
+| Code Review #2's `probe_decode.py` and `probe_pathlist.py` (scratch, not tracked) | root | Encoded replies refused with 0 bytes read and no memory growth; path-list parameters absent from discovery |
+
+Unrun: the full pre-push suite (P17) and the live contract test against a
+server (unchanged since Phase 1 apart from type annotations).
 
 ### Phase 3: The audio.cpp voice on the finalized-speech path (backend)
 
@@ -728,9 +1002,11 @@ Steps:
    regenerated.
 4. **Server settings.** The "audio.cpp server" section (P14), modelled on
    `ModelConnectionDialog`, with the no-token warning and a link to the
-   guidance. Desktop: an `audiocpp` vault entry (`AUDIOCPP_API_TOKEN`) and its
-   field in `DesktopCredentialsPanel`. Self-host: the environment variable's
-   name and whether it is set.
+   guidance. Desktop: the token field writes the managed key
+   `ANIMAMA_CONNECTION_AUDIOCPP_API_KEY` with the saved server's origin through
+   `applyCredentialChanges`, as the web search settings do (P2, revised in
+   Phase 2; no vault code change). Self-host: the two variable names and
+   whether a token applies (`token` state).
 5. **Anima voice section.** A model picker and a voice picker
    (`GeminiVoicePicker` and `PocketVoiceList` patterns), the language notice
    (D17), and audio.cpp clones: upload, transcript (required when P4 says so),
@@ -740,7 +1016,8 @@ Steps:
    `userVisibleCodes.json`. Every string goes through i18n in all five
    locales, with `audio.cpp` added to `i18n/terms.json` (`keep: true`). Bump
    the product-ui declaration version if its emitted declarations change.
-   Hosted admission refuses `audiocpp_tts`.
+   Hosted admission refuses `audiocpp_tts`, and `contracts/hosted-web.md`
+   gains its row.
 
 Tests:
 
@@ -748,14 +1025,15 @@ Tests:
   an odd byte split across frames); the lip-sync provider; the settings section
   and warning; the credentials panel field; the clone save writing WAV and
   transcript; no provider downgrade.
-- **Desktop:** the vault accepts and delivers the `audiocpp` entry
-  (`tests/runtime-state.test.ts`).
+- **Desktop:** the vault accepts and delivers
+  `ANIMAMA_CONNECTION_AUDIOCPP_API_KEY` with its origin
+  (`tests/runtime-ipc.test.ts`).
 - **product-ui chat-lifecycle** cases for `audiocpp`.
 - **Browser test:** the voice settings on the task stack (`pnpm web:test:browser`
   for the touched specs).
 
 Checks: `pnpm verify`; `pnpm i18n:check`; `pnpm openapi-ts:check`;
-`pnpm desktop:test -- tests/runtime-state.test.ts`; targeted
+`pnpm desktop:test -- tests/runtime-ipc.test.ts`; targeted
 `pnpm web:test:browser` specs; `pnpm --filter @animama/product-ui test`.
 
 Manual: on a task stack with a server reached through `host.docker.internal`,

@@ -57,13 +57,14 @@ def client() -> Iterator[httpx.Client]:
 def models(client: httpx.Client) -> list[dict[str, Any]]:
     response = client.get("/v1/models", params={"include_params": "true"})
     response.raise_for_status()
-    return response.json()["data"]
+    data: list[dict[str, Any]] = response.json()["data"]
+    return data
 
 
 def _pocket(models: list[dict[str, Any]], mode: str) -> str:
     for model in models:
         if model["family"] == "pocket_tts" and model["mode"] == mode:
-            return model["id"]
+            return str(model["id"])
     pytest.skip(f"the server has no Pocket model in {mode} mode")
 
 

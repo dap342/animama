@@ -119,6 +119,21 @@ export const zAnimaStarterResult = z.object({
 });
 
 /**
+ * AudiocppTtsCapability
+ *
+ * The owner's audio.cpp server (spec #962); present only where the composition offers audio.cpp voices.
+ */
+export const zAudiocppTtsCapability = z.object({
+    configured: z.boolean(),
+    pocket_ready: z.boolean(),
+    reachable: z.boolean(),
+    reason: z.optional(z.union([
+        z.string(),
+        z.null()
+    ]))
+});
+
+/**
  * AvatarEffectAppearance
  *
  * Opacity, an optional multiplicative tint and the blend mode.
@@ -2063,6 +2078,132 @@ export const zPyArchivePassageUpdate = z.object({
         z.string(),
         z.null()
     ]))
+});
+
+/**
+ * PyAudiocppLicence
+ */
+export const zPyAudiocppLicence = z.object({
+    commercial: z.enum([
+        'yes',
+        'no',
+        'conditional',
+        'unclear'
+    ]),
+    name: z.string(),
+    url: z.optional(z.union([
+        z.string(),
+        z.null()
+    ]))
+});
+
+/**
+ * PyAudiocppModel
+ *
+ * One text-to-speech model on the server, with what Animama knows about its family.
+ */
+export const zPyAudiocppModel = z.object({
+    clone: z.optional(z.boolean()).default(false),
+    confirmed_style: z.optional(z.boolean()).default(false),
+    display_name: z.string(),
+    family: z.string(),
+    file_name: z.optional(z.union([
+        z.string(),
+        z.null()
+    ])),
+    id: z.string(),
+    languages: z.optional(z.array(z.string())),
+    licence: z.optional(z.union([
+        zPyAudiocppLicence,
+        z.null()
+    ])),
+    measured_memory_gb: z.optional(z.union([
+        z.number(),
+        z.null()
+    ])),
+    reference_text: z.optional(z.enum([
+        'required',
+        'optional',
+        'unused'
+    ])),
+    status: z.optional(z.union([
+        z.string(),
+        z.null()
+    ])),
+    streaming: z.boolean(),
+    variant: z.optional(z.union([
+        z.string(),
+        z.null()
+    ])),
+    voices: z.optional(z.array(z.string()))
+});
+
+/**
+ * PyAudiocppModels
+ */
+export const zPyAudiocppModels = z.object({
+    models: z.array(zPyAudiocppModel),
+    pocket_models: z.array(zPyAudiocppModel)
+});
+
+/**
+ * PyAudiocppServerRequest
+ *
+ * The address of an audio.cpp server on this computer, and optionally its Pocket model.
+ */
+export const zPyAudiocppServerRequest = z.object({
+    base_url: z.string().max(2048),
+    pocket_model_id: z.optional(z.union([
+        z.string().max(128),
+        z.null()
+    ]))
+});
+
+/**
+ * PyAudiocppStatus
+ *
+ * The saved server and whether it is usable now; the token value is never returned.
+ */
+export const zPyAudiocppStatus = z.object({
+    base_url: z.optional(z.union([
+        z.string(),
+        z.null()
+    ])),
+    configured: z.boolean(),
+    managed_credential_env: z.string(),
+    origin_credential_env: z.string(),
+    pocket_model_id: z.optional(z.union([
+        z.string(),
+        z.null()
+    ])),
+    pocket_ready: z.optional(z.boolean()).default(false),
+    pocket_reason: z.optional(z.union([
+        z.string(),
+        z.null()
+    ])),
+    reachable: z.optional(z.boolean()).default(false),
+    reason: z.optional(z.union([
+        z.string(),
+        z.null()
+    ])),
+    token: z.optional(z.enum([
+        'configured',
+        'not_set',
+        'other_address',
+        'no_origin'
+    ])),
+    version: z.optional(z.union([
+        z.string(),
+        z.null()
+    ]))
+});
+
+/**
+ * PyAudiocppVoices
+ */
+export const zPyAudiocppVoices = z.object({
+    model_id: z.string(),
+    voices: z.array(z.string())
 });
 
 /**
@@ -7314,6 +7455,10 @@ export const zWebSearchCapability = z.object({
  */
 export const zRuntimeCapabilities = z.object({
     anima_creation: z.boolean(),
+    audiocpp_tts: z.optional(z.union([
+        zAudiocppTtsCapability,
+        z.null()
+    ])),
     automatic_episode_processing: z.optional(z.boolean()).default(false),
     browser_telemetry: z.optional(z.union([
         zBrowserTelemetryCapability,
@@ -7959,6 +8104,63 @@ export const zPreviewAppearanceContentData = z.object({
  * Successful Response
  */
 export const zPreviewAppearanceContentResponse = zPyTypedContentPreview;
+
+export const zGetAudiocppStatusV1AudiocppGetData = z.object({
+    body: z.optional(z.never()),
+    path: z.optional(z.never()),
+    query: z.optional(z.never())
+});
+
+/**
+ * Successful Response
+ */
+export const zGetAudiocppStatusV1AudiocppGetResponse = zPyAudiocppStatus;
+
+export const zListAudiocppModelsV1AudiocppModelsGetData = z.object({
+    body: z.optional(z.never()),
+    path: z.optional(z.never()),
+    query: z.optional(z.never())
+});
+
+/**
+ * Successful Response
+ */
+export const zListAudiocppModelsV1AudiocppModelsGetResponse = zPyAudiocppModels;
+
+export const zListAudiocppVoicesV1AudiocppModelsModelIdVoicesGetData = z.object({
+    body: z.optional(z.never()),
+    path: z.object({
+        model_id: z.string().regex(/^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}$/)
+    }),
+    query: z.optional(z.never())
+});
+
+/**
+ * Successful Response
+ */
+export const zListAudiocppVoicesV1AudiocppModelsModelIdVoicesGetResponse = zPyAudiocppVoices;
+
+export const zClearAudiocppServerV1AudiocppServerDeleteData = z.object({
+    body: z.optional(z.never()),
+    path: z.optional(z.never()),
+    query: z.optional(z.never())
+});
+
+/**
+ * Successful Response
+ */
+export const zClearAudiocppServerV1AudiocppServerDeleteResponse = z.void();
+
+export const zUpdateAudiocppServerV1AudiocppServerPutData = z.object({
+    body: zPyAudiocppServerRequest,
+    path: z.optional(z.never()),
+    query: z.optional(z.never())
+});
+
+/**
+ * Successful Response
+ */
+export const zUpdateAudiocppServerV1AudiocppServerPutResponse = zPyAudiocppStatus;
 
 export const zListAvatarCatalogV1AvatarCatalogGetData = z.object({
     body: z.optional(z.never()),

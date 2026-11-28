@@ -57,6 +57,9 @@ Local setup and host/key administration schemas remain in the server composition
 - `server/routers/web_search.py`: owner application web search settings and
   Test. Only `create_local_app` mounts it, because a SearXNG URL is
   owner-supplied and Test sends a query to the configured backend.
+- `server/routers/audiocpp.py`: the owner's [audio.cpp server](#audiocpp-server)
+  address, status, models and voices. Only `create_local_app` mounts it,
+  because the routes reach a server the owner runs on this computer.
 - `server/routers/generation.py`: the [content assistant](#content-assistant):
   its conversations, the run stream, the page's check reports and review
   frames, and draft actions. Only `create_local_app` mounts it, because a run
@@ -248,6 +251,11 @@ only the local composition does. Its
 ids, Google's prebuilt voices and the defaults (`gemini-3.8-flash-lite-tts`,
 `Kore`). React offers Gemini only while it is present; see
 [voice and speech](../integrations/voice-and-speech.md#gemini-tts).
+`audiocpp_tts` is non-null only where the composition offers audio.cpp voices,
+which only the local composition does. Its `{configured, reachable,
+pocket_ready, reason}` describes the owner's [audio.cpp server](#audiocpp-server),
+read with a few seconds' cache; `reason` is an `audiocpp_*` code while the
+server is not usable.
 `browser_telemetry` is absent or null unless the composition forwards browser
 telemetry. The local composition never reports it, even with its
 `/api/telemetry/{signal}` forwarder enabled. When present, its `path` (default
@@ -272,6 +280,46 @@ Local composition only (`automatic_episode_processing` capability). See
 - `PUT /v1/memory/automatic-processing`: `{threshold}`, 0 (Off) or 5–50; other
   values fail validation (422). A changed value lifts a failure pause. Returns the
   status and starts a check at once.
+
+## audio.cpp Server
+
+Local composition only (`audiocpp_tts` capability). The owner runs an audio.cpp
+server on this computer; Animama saves its address and talks to it from the
+backend only. Failures carry an `audiocpp_*` code in `detail.code`, never the
+server's own message, which can contain host file paths.
+
+- `GET /v1/audiocpp`: `{configured, base_url, pocket_model_id, reachable,
+  version, pocket_ready, reason, pocket_reason, token, managed_credential_env,
+  origin_credential_env}`. `reachable` and `version` come from the server's
+  health check, so a server that refuses the token is still reachable, with
+  `reason` `audiocpp_unauthorized`. `pocket_reason` says why Pocket cannot use
+  a server that answers: `audiocpp_no_pocket_model`,
+  `audiocpp_pocket_model_missing` (the chosen model is gone) or
+  `audiocpp_pocket_model_not_chosen` (several and none chosen). `token` is
+  `configured`, `not_set`, `other_address` (saved for another address) or
+  `no_origin` (saved without the origin it may go to); only `configured` is
+  sent. The token value is never returned.
+- `PUT /v1/audiocpp/server`: `{base_url, pocket_model_id}`. The address must be
+  on this computer (`localhost`, a loopback address, `*.localhost` or
+  `host.docker.internal`); otherwise 400 with `audiocpp_server_not_local` or
+  `invalid_base_url`. A `pocket_model_id` outside letters, digits, `_`, `.` and
+  `-` is 400 `invalid_model_id`. Returns the status.
+- `DELETE /v1/audiocpp/server`: 204; deletes the saved address and Pocket
+  choice, which turns audio.cpp voices off.
+- `GET /v1/audiocpp/models`: `{models, pocket_models}`, the server's
+  text-to-speech models (Pocket separately), each with what Animama's family
+  table knows: `display_name`, `variant`, `languages`, `licence`, `clone`,
+  `reference_text`, built-in `voices`, `confirmed_style` and
+  `measured_memory_gb`. 409 `audiocpp_server_not_set` without an address; 502
+  with the code when the server fails.
+- `GET /v1/audiocpp/models/{model_id}/voices`: `{model_id, voices}`: the
+  model's built-in voices, then presets or voice files the server lists. 404
+  `audiocpp_model_missing` for a model the server does not report.
+
+The token is the managed credential `ANIMAMA_CONNECTION_AUDIOCPP_API_KEY`,
+which the desktop vault stores with the origin it was entered for
+(`ANIMAMA_CONNECTION_AUDIOCPP_ORIGIN`) and a self-hosted operator sets with
+the same two names. It is sent only to that origin.
 
 ## Web Search
 
