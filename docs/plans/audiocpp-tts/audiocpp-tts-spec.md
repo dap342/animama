@@ -5,8 +5,10 @@ Owner decision: Agreed by the owner on 2026-11-27 (D1–D19) and revised on
 2026-11-28, when the owner chose a separately run audio.cpp server over a
 bundled engine (D20, D21). Superseded decisions are marked below.
 
-Authoritative source: this file until `workspace-setup` publishes it as the
-parent issue; after that, the issue.
+Authoritative source: parent issue
+[#962](https://github.com/raymond-van/animama/issues/962), published on
+2026-11-28T16:33:40Z from this file at `c228c2e58`. This file is that snapshot;
+refresh it from the issue before resuming.
 
 ## Problem and intended users
 
@@ -319,7 +321,8 @@ and an optional `bearer_auth` module was merged in
 
 ## Spec
 
-This document; the owning issue once it is published.
+Parent issue [#962](https://github.com/raymond-van/animama/issues/962); this
+file is its snapshot.
 
 ## ExecPlan
 

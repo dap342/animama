@@ -1,14 +1,17 @@
 # Local voices through an audio.cpp server: execution plan
 
-Status: Draft for owner review (2026-11-28). No phase is authorized yet.
+Status: Approved by the owner on 2026-11-28 ("Approved, implement"). In
+progress.
 
 Source agreement: [spec](audiocpp-tts-spec.md), agreed by the owner on
 2026-11-27 (D1–D19) and revised on 2026-11-28 (D20–D21: a separately run
-audio.cpp server, no bundled engine). `workspace-setup` publishes it as the
-parent issue; the issue is then authoritative and the spec file a snapshot.
+audio.cpp server, no bundled engine). Published as parent issue
+[#962](https://github.com/raymond-van/animama/issues/962) on
+2026-11-28T16:33:40Z from the snapshot at `c228c2e58`; the issue is
+authoritative.
 
-Authorized scope: none until the owner approves this plan and runs
-`/implement`. Explicit gates, preserved unless the owner changes them:
+Authorized scope: the whole plan, Phases 1–6, by the owner's approval on
+2026-11-28. Explicit gates, preserved unless the owner changes them:
 
 - **G1 — Pocket parity listening (owner, after Phase 1, before Phase 5).**
 - **G2 — acceptance on the M5 (owner, after the final integration review):**
@@ -24,8 +27,8 @@ Exact-candidate merge approval stays separate. The final desktop release is
 unaffected: nothing here changes what the desktop runtime ships.
 
 Planning baseline: `origin/main` at `a9834ae96`; branch
-`feat/audiocpp-own-server` in worktree `stoic-hypatia-5417de`; no Compose stack
-yet. The code survey below was taken at `4ba6db1c5`, 86 commits earlier; the
+`feat/audiocpp-own-server` in worktree `stoic-hypatia-5417de`, pushed with the
+spec and plan at `c228c2e58`; no PR and no Compose stack yet. The code survey below was taken at `4ba6db1c5`, 86 commits earlier; the
 touched areas changed little since (one import in `product_http/ports.py`, new
 migrations `0003` and `0004`), but each phase re-checks its line references.
 Superseded drafts for a bundled engine remain uncommitted on `feat/audiocpp-tts`
@@ -64,7 +67,8 @@ Ownership and boundaries:
 
 ## Progress
 
-- [ ] Phase 1: Server contract proofs (research; live contract tests).
+- [x] Phase 1: Server contract proofs. Done 2026-11-28 (light; covered by
+      the final integration review). G1's listening page is ready.
 - [ ] Gate G1: owner listening check of server against browser Pocket.
 - [ ] Phase 2: Server setting, token, client and discovery (backend).
 - [ ] Phase 3: The audio.cpp voice on the finalized-speech path (backend).
@@ -252,14 +256,21 @@ Spec decisions D1–D21 are in the
   `confirmed_style` variant rules (Qwen3-TTS 1.7B CustomVoice, BreezeTTS 2),
   and `measured_memory_gb` from the 2026-11-27 bake-off (D15). An unknown
   family gets defaults: plain text, no memory, the server's own voice list.
-- **P5 — model identity and rate (Q4).** Phase 1 decides between two rules; the
-  plan assumes the second unless the first proves reliable:
-  1. identify the variant from `GET /v1/models?include_session_options=true`
-     or the model path's file name, and take the rate from P4;
-  2. probe each model once with a one-word non-streamed request, read the WAV
-     header's rate and channels, and cache them per server version and model
-     ID. The variant for R6 still comes from the file name; when unsure, plain
-     text.
+- **P5 — model identity and rate (Q4; settled in Phase 1).** Model specs
+  declare no output rate, and `include_session_options` returns nothing useful,
+  so:
+  - **Rate and channels:** probe each model once with a short non-streamed
+    request, read the WAV header, and cache the result per server version,
+    model ID and path. When the model's parameters include `max_tokens` or
+    `max_frames`, the probe caps them, because one model ran a one-word probe
+    for 19 s (Ming 3.0's default voice produced 37.8 s of audio for "Hi.").
+  - **Variant for R6:** the family plus the model file's name: `qwen3_tts`
+    whose file name contains `customvoice`, or `breeze_tts`. Anything else gets
+    plain text.
+  - **Built-in voices:** the `voice_id` enum in the model's request parameters
+    (`GET /v1/models?include_params=true`); `/v1/audio/voices` lists presets,
+    `voice_dir` WAVs and package voices only when the configured path is a
+    directory.
 - **P6 — routes and capability.**
   - `GET /v1/audiocpp`: whether a server is set, reachable, its version, the
     chosen Pocket model, and a reason when not usable.
@@ -316,17 +327,17 @@ Spec decisions D1–D21 are in the
     (D4 allows it).
   - Library and package export leave out audio.cpp clones and strip
     `engine_reference`, as they strip source samples.
-- **P13 — Pocket voices on the server (Q2).** Phase 1 compares two routes:
-  1. **Installed voices (baseline).** `scripts/models/audiocpp_pocket_voices.py
-     install --package-dir <server's Pocket package directory>` copies
-     Animama's core voices, and any downloaded voices it finds, into
-     `embeddings/<id>.safetensors`. Animama requests a built-in voice by name.
-  2. **Inline recordings.** Animama sends the voice's pinned source recording
-     inline and the server clones it. Used only if Phase 1 shows it sounds the
-     same, since it needs no install step.
-
-  Either way, a voice the server lacks returns `pocket_voice_not_on_server`; that
-  reply falls back to browser Pocket and the session remembers the voice.
+- **P13 — Pocket voices on the server (Q2; settled in Phase 1).** Built-in
+  voices are installed on the server and requested by name:
+  `scripts/models/audiocpp_pocket_voices.py install --package-dir <server's
+  Pocket package directory>` copies Animama's core voices, and any downloaded
+  voices it finds, into `embeddings/<id>.safetensors`. Sending a voice's source
+  recording inline was measured and rejected: the server's clone drifted
+  further from the app's voice than the installed file did. A voice the server
+  lacks fails inside the stream (Phase 1); Animama maps that to
+  `pocket_voice_not_on_server`, that reply falls back to browser Pocket and the
+  session remembers the voice. The server cannot list installed Pocket voices
+  when its model path is a GGUF file, so availability is learned this way.
 - **P14 — settings placement.**
   - **App Settings → Voice:** the provider option and an "audio.cpp server"
     section: address, token (a field on desktop; the environment variable's
@@ -345,7 +356,9 @@ Spec decisions D1–D21 are in the
 - **P16 — tests.** Unit tests use a fake server (`tests/audiocpp_support.py`:
   health, models, voices, SSE speech, WAV probes, 401, errors). A live contract
   test (`tests/live/test_audiocpp_contract.py`) runs only when
-  `ANIMAMA_AUDIOCPP_SERVER_URL` (and optionally `AUDIOCPP_API_TOKEN`) is set.
+  `ANIMAMA_TEST_AUDIOCPP_SERVER_URL` (and optionally
+  `ANIMAMA_TEST_AUDIOCPP_TOKEN`) is set; the suite's environment scrub keeps
+  only `ANIMAMA_TEST_*` names.
   Browser checks run on a task stack with a server at `host.docker.internal`.
 - **P17 — check cadence (owner direction, 2026-11-03).** Each phase runs the
   checks its changes affect, and a checks subagent reruns them for high-risk
@@ -357,6 +370,14 @@ Spec decisions D1–D21 are in the
   instead of bundling one, and why (no security model upstream, release
   scope), with the token and no-path rules.
 - **P20 — one branch and PR:** `feat/audiocpp-own-server`.
+- **P21 — server error text never reaches the browser (Phase 1).** The server's
+  error messages include host file paths (for example a missing Pocket voice's
+  full `embeddings/` path), so the backend maps errors to P7 codes and logs only
+  the code and HTTP status.
+- **P22 — the client never relies on the server's busy answer (Phase 1).** A
+  second request to a busy model waited and then succeeded despite a short
+  `busy_timeout_ms`, so the client applies its own timeouts; `audiocpp_busy`
+  stays for a 503 if one arrives.
 
 ## Implementation orientation
 
@@ -481,13 +502,88 @@ Steps:
    against idle.
 
 Checks: the live contract test against the upstream binary
-(`ANIMAMA_AUDIOCPP_SERVER_URL=http://127.0.0.1:<port> uv run pytest -q tests/live/test_audiocpp_contract.py`),
-and again against the token build with `AUDIOCPP_API_TOKEN` set;
+(`ANIMAMA_TEST_AUDIOCPP_SERVER_URL=http://127.0.0.1:<port> uv run pytest -q tests/live/test_audiocpp_contract.py`),
+and again against the token build with `ANIMAMA_TEST_AUDIOCPP_TOKEN` set;
 `uv run ruff check tests/live/test_audiocpp_contract.py`.
 
 Completion: the findings and any revised P-decisions are recorded under
 Surprises and the Decision Log; P5 and P13 each name their chosen rule; the G1
 listening page is ready.
+
+#### Phase 1 results (2026-11-28)
+
+Done; light tier, covered by the final integration review. Starting source
+`c228c2e58`. Research scripts and outputs stay in the worktree's git-ignored
+`.animama-drafts/audiocpp-phase1/`; only the live contract test is tracked.
+
+Deviation from step 1: the app side was rendered with
+`scripts/voices/pocket_onnx.py` (the browser bundle's ONNX graphs and the
+worker's conditioning, sampling and stopping rules, run in Python) instead of
+capturing the browser. It is deterministic and needs no capture. Routes 1 and 2
+were compared on four voices: the core voices `eve`, `azelma` and `michael`
+(Kyutai's states) and the downloadable `clara` (Animama's encoding of a VCTK
+clip, whose source recording is local, so route 2 needed no download).
+
+- **Q1, parity (pending G1).** Three sentences, two seeds each, Pocket q8_0 on
+  Metal. Through the server with the same voice file, median pitch was within
+  0.3–6.3 % and spectral centroid within 1.3–3.9 % of the app runtime, speech
+  length within 4 %, and Parakeet heard every take the same way in both (WER 0
+  for the core voices; the same one-word slip on one `clara` sentence in both).
+  The bf16 GGUF was not needed. A private A/B listening page for G1 is retained
+  by the maintainer.
+- **Q2, route.** Cloning `clara` from her source recording drifted further
+  (pitch 8 % lower, centroid 10 % darker than the app), so P13 installs voice
+  files.
+- **Q4, discovery and rate.** See P5. Model specs carry no output rate; WAV
+  probes gave Pocket 24 kHz mono, Kokoro 24 kHz mono and Ming 3.0 44.1 kHz
+  mono.
+- **Q5, GPU sharing.** On the M5, headless Chromium with Metal rendering the
+  starter Avatar: 122.8 fps idle (p95 frame 9.4 ms), 121.2 fps while Qwen3-TTS
+  1.7B CustomVoice streamed (p95 10.0 ms, worst 24.7 ms), 119.6 fps during
+  Pocket (p95 9.5 ms). No visible effect on this machine; weaker GPUs are
+  unverified.
+- **Q6, Compose reach.** From a container on OrbStack, `host.docker.internal`
+  reached a host server bound to `127.0.0.1` (`/health` 200). `docker-compose.yml`
+  already maps `host.docker.internal:host-gateway` and notes the Linux bind
+  rule.
+- **Token build.** audio.cpp v0.9.6 pins its frontends submodule at `070e695`
+  (2026-09-13), which predates `bearer_auth`; building with frontends
+  `fba668d43` (2026-10-26) works unchanged. Recorded command (Pocket-only for
+  speed; the guidance drops the model-set flags):
+  `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DENGINE_ENABLE_METAL=ON
+  -DENGINE_ENABLE_NATIVE_CPU=OFF -DENGINE_ENABLE_OPENMP=OFF -DGGML_OPENMP=OFF
+  -DAUDIOCPP_DEPLOYMENT_BUILD=ON -DAUDIOCPP_BUILD_NATIVE_MODEL_MANAGER=OFF
+  -DAUDIOCPP_BUILD_SERVER_FRONTENDS=ON
+  -DAUDIOCPP_SERVER_FRONTENDS_DIR=<frontends checkout>
+  -DAUDIOCPP_SERVER_FRONTEND_MODULES=bearer_auth
+  -DAUDIOCPP_MODEL_SET=custom -DAUDIOCPP_MODELS=pocket_tts`, then
+  `cmake --build build --target audiocpp_server`. Configure fetched nothing.
+  Without the token `/v1/models` answered 401 and `/health` 200; the token never
+  appeared in the server log.
+- **Server behaviours pinned by the contract test:** SSE `speech.audio.delta`
+  (base64 PCM16), `speech.audio.done` and `[DONE]`; an unknown model is 500
+  before the stream; streaming an `offline` model is 500 ("mode=streaming"); a
+  missing Pocket voice is a 200 stream with one `error` event naming the host
+  path; a voice name plus a reference is an `error` event; an inline WAV
+  reference clones; closing a stream frees the model (the next request finished
+  in 0.09 s). Not pinned: a busy 503 (see P22). A `voice` containing `../`
+  read a file outside `embeddings/`, so the client validates voice names (P3).
+
+Check record (worktree `stoic-hypatia-5417de`, tree
+`d5697348407a9ec46bfa79f1f4e1df877e8fed71`: `c228c2e58` plus the contract
+test):
+
+| Command | Directory | Result |
+|---|---|---|
+| `uv run --offline --script parity.py --server <upstream v0.9.6> --pocket-gguf <q8_0> --out parity` (heavy slot) | `.animama-drafts/audiocpp-phase1` | Exit 0; results above |
+| `uv run pytest -q tests/live/test_audiocpp_contract.py` against upstream v0.9.6 (`…_POCKET_VOICE=eve`, VCTK reference) | root | 10 passed, 1 skipped (token) |
+| The same against the `bearer_auth` build with `ANIMAMA_TEST_AUDIOCPP_TOKEN` | root | 11 passed |
+| `uv run ruff check tests/live/test_audiocpp_contract.py`; `uv run ruff format --check …` | root | Passed |
+| `docker run --rm … python -c "urlopen('http://host.docker.internal:<port>/health')"` | root | 200, version 0.9.6 |
+| `node gpu_fps.mjs …` against task stack `animama-audiocpp` (heavy slot) | `.animama-drafts/audiocpp-phase1` | Numbers above |
+
+Unrun: the full pre-push suite (P17). Task stack `animama-audiocpp` runs at
+`http://localhost:9100` (development mode) for later phases.
 
 Gate G1: the owner listens to server against browser Pocket and confirms that
 the built-in voices sound the same. If they do not, Phase 5 stops and the
