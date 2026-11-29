@@ -22,6 +22,14 @@
       "streams": "streams",
       "title": "Models on this server"
     },
+    "pocket": {
+      "choose": "Choose a model",
+      "model": "PocketTTS model",
+      "saved": "PocketTTS model saved.",
+      "speaksWith": "PocketTTS speaks through this server with {{model}}.",
+      "title": "PocketTTS",
+      "voices": "Install Animama's PocketTTS voices on the server so they sound the same. Voices it lacks speak in the browser."
+    },
     "server": {
       "address": "Server address",
       "addressHelp": "An audio.cpp server on this computer: localhost or a loopback address, or host.docker.internal from Docker.",

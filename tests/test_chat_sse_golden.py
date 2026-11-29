@@ -47,7 +47,7 @@ from animama.server.config import settings
 from animama.server.deps import get_current_principal
 from animama.server.product_ports import LocalProductPorts
 from animama.server.routers import router as api_router
-from tests.audiocpp_support import QWEN3_CUSTOMVOICE, FakeAudiocppServer
+from tests.audiocpp_support import POCKET, QWEN3_CUSTOMVOICE, FakeAudiocppServer
 from tests.chat_turn_support import (
     REVISION,
     STORED_MOOD,
@@ -235,6 +235,44 @@ async def test_audiocpp_speech_streams_at_the_models_own_rate(world: ChatWorld) 
         }
         # The first segment teaches the model's format as a WAV; the next one streams.
         assert "stream_format" not in bodies[0] and bodies[1]["stream_format"] == "sse"
+    finally:
+        async with world.factory() as session:
+            await session.execute(delete(ORMAudiocppServerSettings))
+            await session.commit()
+        audiocpp_composition.reset_discovery_cache()
+        reset_audiocpp_formats()
+
+
+POCKET_SERVER = {
+    "tts": {
+        "enabled": True,
+        "provider": "pocket_tts",
+        "transport": "server",
+        "pocket_voice": {"kind": "builtin", "id": "eve"},
+        "finalized_chunking": "sentence",
+    }
+}
+
+
+async def test_pocket_through_the_owners_server_streams_the_text_it_speaks(world: ChatWorld) -> None:
+    fake = FakeAudiocppServer(models=[POCKET], seconds=0.01)
+    world.app.state.audiocpp_enabled = True
+    world.app.state.audiocpp_transport = fake.transport()
+    audiocpp_composition.reset_discovery_cache()
+    reset_audiocpp_formats()
+    async with world.factory() as session:
+        await SQLAlchemyAudiocppSettingsRepository(session).save(
+            AudiocppServerSettings(base_url="http://127.0.0.1:8080")
+        )
+        await session.commit()
+    try:
+        world.model.replies.append(structured("Hello there. I have 2 cats.", tone="joy", intensity=3))
+        assert_golden("tts-pocket-server", await world.turn("tts-pocket-server", dispatch_options=POCKET_SERVER), world)
+        bodies = fake.bodies()
+        # Each sentence spelled out as the browser engine would speak it, in the voice the browser named.
+        assert [body["input"] for body in bodies] == ["Hello there.", "I have two cats."]
+        assert {(body["model"], body["voice"]) for body in bodies} == {("pocket", "eve")}
+        assert all("options" not in body for body in bodies)
     finally:
         async with world.factory() as session:
             await session.execute(delete(ORMAudiocppServerSettings))

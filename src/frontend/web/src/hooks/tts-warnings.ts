@@ -9,13 +9,19 @@ import {
 
 /**
  * Word a Text-to-Speech warning from its reason code. An `audiocpp_*` code from
- * the server is worded from the `errors:audiocpp` area. Reasons without their
- * own wording (provider and runtime failures that carry a specific message,
- * Pocket voice notices) keep the message they were reported with.
+ * the server, or one about Pocket through the owner's server (`pocket_server_*`,
+ * `pocket_voice_not_on_server`), is worded from the `errors:audiocpp` area.
+ * Reasons without their own wording (provider and runtime failures that carry
+ * a specific message, Pocket voice notices) keep the message they were
+ * reported with.
  */
 export function ttsWarningText(reason: string, message?: string): string {
   const t = getI18n().getFixedT(null, "app");
-  if (reason.startsWith("audiocpp_") && reason !== "audiocpp_unsupported") {
+  if (
+    (reason.startsWith("audiocpp_") && reason !== "audiocpp_unsupported") ||
+    reason.startsWith("pocket_server_") ||
+    reason === "pocket_voice_not_on_server"
+  ) {
     const worded = errorWording("audiocpp", reason);
     if (worded) return worded;
   }

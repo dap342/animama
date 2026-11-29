@@ -6,6 +6,10 @@ import type {
 import { streamContentFileV1ContentFilesFileRefGet } from "@animama/runtime-contracts/sdk";
 import { getI18n } from "react-i18next";
 import { contentSaveFieldError } from "@/lib/content/contentSaveErrors";
+import {
+  engineReferenceWav,
+  type ReferenceDecoder,
+} from "@/lib/speech/engine-reference";
 import { buildPocketVoiceCatalogFile } from "./catalog-builder";
 import type { PocketVoiceEncoderOptions } from "./voice-cloning-encoder";
 import { PocketVoiceCloningError } from "./voice-cloning-error";
@@ -102,7 +106,12 @@ export function voiceCloneIdentity(
   };
 }
 
-/** Encode once while retaining the full original, including audio beyond encoder trimming. */
+/**
+ * Encode once while retaining the full original, including audio beyond
+ * encoder trimming. The clone also keeps a WAV reference, so the owner's
+ * audio.cpp server can speak it (#962 P12); a recording Web Audio cannot turn
+ * into one still saves, and only the browser engine speaks it.
+ */
 export async function prepareVoiceClone(
   apiClient: Client,
   {
@@ -110,11 +119,13 @@ export async function prepareVoiceClone(
     file,
     operationId = crypto.randomUUID(),
     encoder,
+    decode,
   }: {
     name?: string;
     file: File;
     operationId?: string;
     encoder?: PocketVoiceEncoderOptions;
+    decode?: ReferenceDecoder;
   },
 ): Promise<PreparedVoiceClone> {
   const { displayName, id, entryName, originalPath } = voiceCloneIdentity(
@@ -127,6 +138,7 @@ export async function prepareVoiceClone(
     ...(encoder ? { encoder } : {}),
   });
   validateSize(encoded);
+  const reference = await engineReferenceWav(file, decode).catch(() => null);
   return {
     entryName,
     operationId,
@@ -142,11 +154,17 @@ export async function prepareVoiceClone(
       files: [
         { path: originalPath, role: "source_sample" },
         { path: "voice.bin", role: "pocket_voice_catalog" },
+        ...(reference
+          ? [{ path: "reference.wav", role: "engine_reference" }]
+          : []),
       ],
     },
     files: [
       new File([file], originalPath, { type: file.type }),
       new File([encoded], "voice.bin", { type: "application/octet-stream" }),
+      ...(reference
+        ? [new File([reference], "reference.wav", { type: "audio/wav" })]
+        : []),
     ],
   };
 }

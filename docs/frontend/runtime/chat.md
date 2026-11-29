@@ -431,8 +431,10 @@ The stream metadata is optional for backward compatibility:
 - `is_delta` missing or not `true` means the event is a complete part or
   correction. The frontend replaces the current speech or display text with
   that complete text.
-- `part_index` is accepted as ordered metadata for diagnostics and future
-  safeguards. The frontend trusts SSE ordering and does not reorder frames.
+- `part_index` numbers the parts. The frontend trusts SSE ordering and does
+  not reorder frames. Speech text keeps its part, so a Pocket reply that the
+  owner's audio.cpp server fails continues in the browser from the part the
+  `tts.error` names ([voice runtime](voice.md)).
 - `part_final=true` marks the final frame for that part. A final `speech` frame
   can have an empty `text` value; that marker finalizes the accumulated speech
   without changing the assistant bubble.

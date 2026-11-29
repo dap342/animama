@@ -111,8 +111,7 @@ to that part's own audio; see [Avatar lip-sync](avatar-lipsync.md).
 A Gemini failure arrives as one `tts.error` with a `code`; the reply text and
 `run.completed` still arrive. The browser shows the "Text-to-speech
 unavailable" notice with the frame's `error` text and ends speech for that
-reply. No other provider takes over: the Pocket TTS fallback applies only to a
-hosted ElevenLabs `speech_allowance_exhausted` decline.
+reply; no other provider takes over a Gemini reply.
 
 | `code`                           | Meaning                                                                               |
 | -------------------------------- | ------------------------------------------------------------------------------------- |

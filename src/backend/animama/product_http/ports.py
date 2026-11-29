@@ -327,6 +327,14 @@ class AudiocppSpeechPort(Protocol):
         """
         ...
 
+    async def pocket_model(self) -> str:
+        """The ID of the Pocket model the server speaks Pocket TTS with (R2).
+
+        Refuses with an ``audiocpp_*`` code when there is no server, it does not
+        answer, or it has no usable Pocket model.
+        """
+        ...
+
     async def prepare_finalized(
         self,
         principal: RequestPrincipal,

@@ -5407,6 +5407,9 @@ async def test_a_cancelled_reply_closes_the_audiocpp_stream() -> None:
         async def check_server(self) -> None:
             return None
 
+        async def pocket_model(self) -> str:
+            return "pocket"
+
         async def prepare_finalized(self, principal, *, voice, run_id, text, **_values):
             return SimpleNamespace(model_id=voice.model_id, output_format="pcm_44100", voice_id=None)
 

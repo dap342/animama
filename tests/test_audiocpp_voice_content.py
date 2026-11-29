@@ -26,7 +26,7 @@ from animama.domain.request_principal import RequestPrincipal
 from animama.orm.content_catalog import ORMAnimaContentBinding
 from animama.orm.settings import ORMAnimaSettings
 from animama.product_http.chat.setup_helpers import TurnSessions
-from animama.product_http.chat.tts import anima_audiocpp_voice
+from animama.product_http.chat.tts import anima_audiocpp_voice, anima_pocket_clone_reference
 from animama.product_http.ports import ProductRefusal
 from animama.server.config import Settings
 from animama.server.product_ports import LocalProductPorts
@@ -247,6 +247,29 @@ async def test_a_built_in_voice_or_the_models_own_needs_no_clone(async_session, 
             "audiocpp_voice_missing",
             "audiocpp_voice_missing",
         ]
+
+
+async def test_an_equipped_pocket_clone_gives_the_server_its_reference(async_session, tmp_path) -> None:
+    async with voice_package(async_session, tmp_path) as (fixture, pocket, anima_id, _, _, _):
+        sessions = _turn_sessions(fixture, async_session, tmp_path)
+        _save_pocket_with_reference(fixture.store(), "voices/kept", reference_wav())
+        kept = await _rescan(fixture, async_session, "voices/kept")
+        await _equip(async_session, anima_id, kept.id, {"speech": {"tts_provider": "pocket_tts"}})
+
+        reference = await anima_pocket_clone_reference(sessions, anima_id)
+
+        refusals = []
+        # A clone saved before references existed, and an audio.cpp clone, speak only in the browser.
+        save_clone(fixture.store())
+        audiocpp_clone = await _rescan(fixture, async_session, "voices/audiocpp-narrator")
+        for item in (pocket, audiocpp_clone):
+            await _equip(async_session, anima_id, item.id, {"speech": {"tts_provider": "pocket_tts"}})
+            with pytest.raises(ProductRefusal) as refused:
+                await anima_pocket_clone_reference(sessions, anima_id)
+            refusals.append(refused.value.code)
+
+    assert reference == reference_wav()
+    assert refusals == ["pocket_voice_not_on_server"] * 2
 
 
 async def test_reading_a_clone_whose_files_changed_fails_cleanly(async_session, tmp_path) -> None:

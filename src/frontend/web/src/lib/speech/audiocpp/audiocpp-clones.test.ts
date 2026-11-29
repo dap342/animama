@@ -1,14 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  AUDIOCPP_VOICE_CLONE_CODEC,
   ENGINE_REFERENCE_RATE,
   ENGINE_REFERENCE_SECONDS,
   encodeWavPcm16,
   engineReferenceWav,
+  type ReferenceDecoder,
+} from "@/lib/speech/engine-reference";
+
+import {
+  AUDIOCPP_VOICE_CLONE_CODEC,
   prepareAudiocppClone,
   referenceTranscript,
-  type ReferenceDecoder,
 } from "./audiocpp-clones";
 
 /** A decoder that returns `seconds` of a quiet tone, whatever the file holds. */

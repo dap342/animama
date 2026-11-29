@@ -1279,8 +1279,9 @@ class ContentTypeHandler:
             return RuntimeProjection("avatar", avatar)
         if isinstance(document, VoiceDocumentV1):
             # Legacy standalone catalogs have the old audio role. New clones
-            # expose only the encoded catalog; source recordings stay private
-            # authoring resources and are not eagerly prepared by chat.
+            # expose only the encoded catalog; source recordings and server
+            # references stay private authoring resources and are not eagerly
+            # prepared by chat.
             catalogs = [file for file in projection.files if str(file.get("filename", "")).lower().endswith(".bin")]
             if len(catalogs) != 1:
                 return RuntimeProjection("none", None)
@@ -1294,6 +1295,8 @@ class ContentTypeHandler:
                     "codec": document.codec,
                     "voices": list(document.voices),
                     "files": catalogs,
+                    # The backend reads the reference itself when the owner's server speaks the clone (#962 P12).
+                    "has_engine_reference": any(file.role == "engine_reference" for file in document.files),
                 },
             )
         if isinstance(document, AppearanceDocumentV1):

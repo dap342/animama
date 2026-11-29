@@ -22,6 +22,14 @@
       "streams": "스트리밍",
       "title": "이 서버의 모델"
     },
+    "pocket": {
+      "choose": "모델 선택",
+      "model": "PocketTTS 모델",
+      "saved": "PocketTTS 모델을 저장했습니다.",
+      "speaksWith": "PocketTTS가 이 서버의 {{model}}(으)로 말합니다.",
+      "title": "PocketTTS",
+      "voices": "같은 목소리로 들리도록 Animama의 PocketTTS 음성을 서버에 설치하세요. 서버에 없는 음성은 브라우저에서 말합니다."
+    },
     "server": {
       "address": "서버 주소",
       "addressHelp": "이 컴퓨터의 audio.cpp 서버입니다. localhost나 루프백 주소, Docker에서는 host.docker.internal을 사용하세요.",

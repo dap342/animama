@@ -22,6 +22,14 @@
       "streams": "ストリーミング",
       "title": "このサーバーのモデル"
     },
+    "pocket": {
+      "choose": "モデルを選択",
+      "model": "PocketTTS のモデル",
+      "saved": "PocketTTS のモデルを保存しました。",
+      "speaksWith": "PocketTTS はこのサーバーの {{model}} で話します。",
+      "title": "PocketTTS",
+      "voices": "同じ声で話せるように、Animama の PocketTTS 音声をサーバーにインストールしてください。サーバーにない音声はブラウザーで話します。"
+    },
     "server": {
       "address": "サーバーのアドレス",
       "addressHelp": "このコンピューター上の audio.cpp サーバーです。localhost かループバックアドレス、Docker からは host.docker.internal を指定します。",

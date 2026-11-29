@@ -3188,6 +3188,7 @@ export type PyAnimaTtsRunOptions = {
      * Model Id
      */
     model_id?: 'eleven_v4_turbo' | 'gemini-3.8-flash-lite-tts' | 'gemini-3.8-flash-tts' | null;
+    pocket_voice?: PyPocketServerVoice | null;
     /**
      * Provider
      */
@@ -3195,7 +3196,7 @@ export type PyAnimaTtsRunOptions = {
     /**
      * Transport
      */
-    transport?: 'auto' | 'direct' | null;
+    transport?: 'auto' | 'direct' | 'server' | null;
 };
 
 /**
@@ -8315,6 +8316,22 @@ export type PyParticleEffectPage = {
 };
 
 /**
+ * PyPocketServerVoice
+ *
+ * The Pocket voice the browser resolved for a reply spoken by the owner's audio.cpp server (#962 R2).
+ */
+export type PyPocketServerVoice = {
+    /**
+     * Id
+     */
+    id?: string | null;
+    /**
+     * Kind
+     */
+    kind: 'builtin' | 'clone';
+};
+
+/**
  * PyPose
  *
  * Static Pose metadata; full values are delivered through registered bytes.
@@ -9381,6 +9398,10 @@ export type PyRuntimeVoice = {
      * Files
      */
     files?: Array<PyRuntimeFile>;
+    /**
+     * Has Engine Reference
+     */
+    has_engine_reference?: boolean;
     /**
      * Name
      */

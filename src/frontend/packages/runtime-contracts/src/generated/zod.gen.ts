@@ -1838,85 +1838,6 @@ export const zPyAnimaSettingsUpdate = z.object({
 });
 
 /**
- * PyAnimaTtsRunOptions
- */
-export const zPyAnimaTtsRunOptions = z.object({
-    enabled: z.optional(z.union([
-        z.boolean(),
-        z.null()
-    ])),
-    finalized_chunking: z.optional(z.union([
-        z.enum(['sentence', 'paragraph']),
-        z.null()
-    ])),
-    language_code: z.optional(z.union([
-        z.string().min(2).max(8),
-        z.null()
-    ])),
-    model_id: z.optional(z.union([
-        z.literal('eleven_v4_turbo'),
-        z.enum(['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts']),
-        z.null()
-    ])),
-    provider: z.optional(z.union([
-        z.enum([
-            'browser',
-            'pocket_tts',
-            'elevenlabs',
-            'gemini',
-            'audiocpp'
-        ]),
-        z.null()
-    ])),
-    transport: z.optional(z.union([
-        z.enum(['auto', 'direct']),
-        z.null()
-    ]))
-});
-
-/**
- * PyAnimaDispatchOptions
- */
-export const zPyAnimaDispatchOptions = z.object({
-    disable_emotion_influence: z.optional(z.union([
-        z.boolean(),
-        z.null()
-    ])),
-    disable_emotion_updates: z.optional(z.union([
-        z.boolean(),
-        z.null()
-    ])),
-    disable_memory_influence: z.optional(z.union([
-        z.boolean(),
-        z.null()
-    ])),
-    disable_memory_updates: z.optional(z.union([
-        z.boolean(),
-        z.null()
-    ])),
-    incognito: z.optional(z.union([
-        z.boolean(),
-        z.null()
-    ])),
-    main_structured_response: z.optional(z.union([
-        z.boolean(),
-        z.null()
-    ])),
-    native_tools: z.optional(z.union([
-        z.array(z.string()),
-        z.null()
-    ])),
-    reasoning_effort: z.optional(z.union([
-        z.string(),
-        z.null()
-    ])),
-    tts: z.optional(z.union([
-        zPyAnimaTtsRunOptions,
-        z.null()
-    ]))
-});
-
-/**
  * PyArchive
  *
  * Archive metadata DTO.
@@ -2562,38 +2483,6 @@ export const zPyChatClientContext = z.object({
         z.string().max(35),
         z.null()
     ]))
-});
-
-/**
- * PyAnimaChatRequest
- */
-export const zPyAnimaChatRequest = z.object({
-    attached_file_ids: z.optional(z.union([
-        z.array(z.string()).max(50),
-        z.null()
-    ])),
-    chat_id: z.optional(z.union([
-        z.string(),
-        z.null()
-    ])),
-    client_context: z.optional(z.union([
-        zPyChatClientContext,
-        z.null()
-    ])),
-    dispatch_options: z.optional(z.union([
-        zPyAnimaDispatchOptions,
-        z.null()
-    ])),
-    message: z.string(),
-    model_provider_id: z.optional(z.union([
-        z.string(),
-        z.null()
-    ])),
-    run_id: z.optional(z.union([
-        z.string(),
-        z.null()
-    ])),
-    runtime_revision: z.string().max(128)
 });
 
 /**
@@ -5209,6 +5098,138 @@ export const zPyOwnerModelRequest = z.object({
 });
 
 /**
+ * PyPocketServerVoice
+ *
+ * The Pocket voice the browser resolved for a reply spoken by the owner's audio.cpp server (#962 R2).
+ */
+export const zPyPocketServerVoice = z.object({
+    id: z.optional(z.union([
+        z.string().regex(/^[a-z0-9][a-z0-9_]{0,63}$/),
+        z.null()
+    ])),
+    kind: z.enum(['builtin', 'clone'])
+});
+
+/**
+ * PyAnimaTtsRunOptions
+ */
+export const zPyAnimaTtsRunOptions = z.object({
+    enabled: z.optional(z.union([
+        z.boolean(),
+        z.null()
+    ])),
+    finalized_chunking: z.optional(z.union([
+        z.enum(['sentence', 'paragraph']),
+        z.null()
+    ])),
+    language_code: z.optional(z.union([
+        z.string().min(2).max(8),
+        z.null()
+    ])),
+    model_id: z.optional(z.union([
+        z.literal('eleven_v4_turbo'),
+        z.enum(['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts']),
+        z.null()
+    ])),
+    pocket_voice: z.optional(z.union([
+        zPyPocketServerVoice,
+        z.null()
+    ])),
+    provider: z.optional(z.union([
+        z.enum([
+            'browser',
+            'pocket_tts',
+            'elevenlabs',
+            'gemini',
+            'audiocpp'
+        ]),
+        z.null()
+    ])),
+    transport: z.optional(z.union([
+        z.enum([
+            'auto',
+            'direct',
+            'server'
+        ]),
+        z.null()
+    ]))
+});
+
+/**
+ * PyAnimaDispatchOptions
+ */
+export const zPyAnimaDispatchOptions = z.object({
+    disable_emotion_influence: z.optional(z.union([
+        z.boolean(),
+        z.null()
+    ])),
+    disable_emotion_updates: z.optional(z.union([
+        z.boolean(),
+        z.null()
+    ])),
+    disable_memory_influence: z.optional(z.union([
+        z.boolean(),
+        z.null()
+    ])),
+    disable_memory_updates: z.optional(z.union([
+        z.boolean(),
+        z.null()
+    ])),
+    incognito: z.optional(z.union([
+        z.boolean(),
+        z.null()
+    ])),
+    main_structured_response: z.optional(z.union([
+        z.boolean(),
+        z.null()
+    ])),
+    native_tools: z.optional(z.union([
+        z.array(z.string()),
+        z.null()
+    ])),
+    reasoning_effort: z.optional(z.union([
+        z.string(),
+        z.null()
+    ])),
+    tts: z.optional(z.union([
+        zPyAnimaTtsRunOptions,
+        z.null()
+    ]))
+});
+
+/**
+ * PyAnimaChatRequest
+ */
+export const zPyAnimaChatRequest = z.object({
+    attached_file_ids: z.optional(z.union([
+        z.array(z.string()).max(50),
+        z.null()
+    ])),
+    chat_id: z.optional(z.union([
+        z.string(),
+        z.null()
+    ])),
+    client_context: z.optional(z.union([
+        zPyChatClientContext,
+        z.null()
+    ])),
+    dispatch_options: z.optional(z.union([
+        zPyAnimaDispatchOptions,
+        z.null()
+    ])),
+    message: z.string(),
+    model_provider_id: z.optional(z.union([
+        z.string(),
+        z.null()
+    ])),
+    run_id: z.optional(z.union([
+        z.string(),
+        z.null()
+    ])),
+    runtime_revision: z.string().max(128)
+});
+
+/**
  * PyPreparedPreviewRoot
  */
 export const zPyPreparedPreviewRoot = z.object({
@@ -5787,6 +5808,7 @@ export const zPyRuntimeVoice = z.object({
         z.null()
     ])),
     files: z.optional(z.array(zPyRuntimeFile)),
+    has_engine_reference: z.optional(z.boolean()).default(false),
     name: z.string(),
     runtime_root_id: z.string(),
     source: zPyRuntimeCatalogItemSource,

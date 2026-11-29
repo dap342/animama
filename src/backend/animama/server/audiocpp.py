@@ -157,12 +157,15 @@ async def discover(app: Any, settings: AudiocppServerSettings) -> AudiocppDiscov
 def pocket_model(settings: AudiocppServerSettings, models: tuple[AudiocppModel, ...]) -> AudiocppModel | None:
     """The Pocket model Animama uses on this server: the chosen one, or the only one."""
 
-    return _pocket_choice(settings, models)[0]
+    return pocket_choice(settings, models)[0]
 
 
-def _pocket_choice(
+def pocket_choice(
     settings: AudiocppServerSettings, models: tuple[AudiocppModel, ...]
 ) -> tuple[AudiocppModel | None, str | None]:
+    """The Pocket model Animama uses on this server, or why there is none: no Pocket model, the
+    chosen one gone, or several with none chosen (an ``audiocpp_*`` code)."""
+
     pockets = [model for model in models if model.family == POCKET_FAMILY]
     if settings.pocket_model_id is not None:
         chosen = next((model for model in pockets if model.id == settings.pocket_model_id), None)
@@ -194,7 +197,7 @@ async def audiocpp_status(app: Any, session: AsyncSession) -> AudiocppStatus:
         return AudiocppStatus(configured=False, reason=AUDIOCPP_SERVER_NOT_SET)
     token = audiocpp_token_state(settings)
     probe = await _probe(app, settings)
-    pocket, pocket_reason = (None, None) if probe.models is None else _pocket_choice(settings, probe.models)
+    pocket, pocket_reason = (None, None) if probe.models is None else pocket_choice(settings, probe.models)
     return AudiocppStatus(
         configured=True,
         settings=settings,
@@ -286,6 +289,7 @@ __all__ = [
     "discover",
     "family_for",
     "lists_server_voices",
+    "pocket_choice",
     "pocket_model",
     "reset_discovery_cache",
     "takes_clones",

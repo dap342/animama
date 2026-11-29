@@ -29,6 +29,13 @@ import {
 import { Button } from "@/ui/components/button";
 import { Input } from "@/ui/components/input";
 import { Label } from "@/ui/components/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/ui/components/select";
 import { useDesktopCredentialsAvailable } from "@/ui/settings/DesktopCredentialsPanel";
 import {
   applyCredentialChanges,
@@ -45,6 +52,7 @@ import {
   AUDIOCPP_GUIDE_URL,
   audiocppErrorMessage,
   audiocppModelName,
+  audiocppReasonText,
   audiocppRequest,
   audiocppStatusLine,
   audiocppTokenText,
@@ -147,6 +155,94 @@ function ModelRow({ model }: { model: PyAudiocppModel }) {
   );
 }
 
+/**
+ * Which of the server's Pocket models Pocket TTS speaks through (spec R2,
+ * P14): the only one, or the one the owner chooses when there are several.
+ * Without one, or with the chosen one gone, Pocket TTS speaks in the browser.
+ */
+function PocketModelChoice({
+  status,
+  pocketModels,
+}: {
+  status: PyAudiocppStatus;
+  pocketModels: PyAudiocppModel[];
+}) {
+  const { t } = useTranslation("voice");
+  const update = useUpdateAudiocppServer();
+  const chosenId = status.pocket_model_id ?? null;
+  const current =
+    chosenId !== null
+      ? pocketModels.find((model) => model.id === chosenId)
+      : pocketModels.length === 1
+        ? pocketModels[0]
+        : undefined;
+  const choosable = pocketModels.length > 1 || (chosenId !== null && !current);
+  const reason = audiocppReasonText(status.pocket_reason);
+  const choose = async (modelId: string) => {
+    if (!status.base_url || modelId === chosenId) return;
+    try {
+      await update.mutateAsync({
+        base_url: status.base_url,
+        pocket_model_id: modelId,
+      });
+      toast.success(t("audiocpp.pocket.saved"));
+    } catch (error) {
+      toast.error(audiocppErrorMessage(error));
+    }
+  };
+  return (
+    <section className="space-y-1 pt-2">
+      <h4 className="text-sm font-medium">{t("audiocpp.pocket.title")}</h4>
+      {choosable && pocketModels.length > 0 ? (
+        <div className="flex items-center justify-between gap-4">
+          <label htmlFor="audiocpp-pocket-model" className="text-sm">
+            {t("audiocpp.pocket.model")}
+          </label>
+          <Select
+            value={current?.id ?? ""}
+            onValueChange={(value) => void choose(value)}
+            disabled={update.isPending}
+          >
+            <SelectTrigger
+              id="audiocpp-pocket-model"
+              aria-label={t("audiocpp.pocket.model")}
+              className="w-56 min-w-0"
+            >
+              <SelectValue placeholder={t("audiocpp.pocket.choose")} />
+            </SelectTrigger>
+            <SelectContent>
+              {pocketModels.map((model) => (
+                <SelectItem key={model.id} value={model.id}>
+                  {audiocppModelName(model)}{" "}
+                  <span className="text-muted-foreground font-mono text-xs">
+                    {model.id}
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      ) : null}
+      {current ? (
+        <>
+          <p className="text-muted-foreground text-xs" role="status">
+            {t("audiocpp.pocket.speaksWith", {
+              model: audiocppModelName(current),
+            })}
+          </p>
+          <p className="text-muted-foreground text-xs">
+            {t("audiocpp.pocket.voices")} <AudiocppGuideLink />
+          </p>
+        </>
+      ) : reason ? (
+        <p className="text-warning text-xs" role="status">
+          {reason}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
 /** The models the server reports, as the owner picks among them per Anima. */
 function ServerModels({ status }: { status: PyAudiocppStatus }) {
   const { t } = useTranslation("voice");
@@ -164,25 +260,31 @@ function ServerModels({ status }: { status: PyAudiocppStatus }) {
   if (!models.data) return null;
   const listed = models.data.models;
   return (
-    <section className="space-y-1 pt-2">
-      <h4 className="text-sm font-medium">{t("audiocpp.models.title")}</h4>
-      {listed.length === 0 ? (
-        <p className="text-muted-foreground text-xs">
-          {t("audiocpp.models.empty")}
-        </p>
-      ) : (
-        <>
+    <>
+      <PocketModelChoice
+        status={status}
+        pocketModels={models.data.pocket_models}
+      />
+      <section className="space-y-1 pt-2">
+        <h4 className="text-sm font-medium">{t("audiocpp.models.title")}</h4>
+        {listed.length === 0 ? (
           <p className="text-muted-foreground text-xs">
-            {t("audiocpp.models.choosePerAnima")}
+            {t("audiocpp.models.empty")}
           </p>
-          <ul className="divide-border divide-y">
-            {listed.map((model) => (
-              <ModelRow key={model.id} model={model} />
-            ))}
-          </ul>
-        </>
-      )}
-    </section>
+        ) : (
+          <>
+            <p className="text-muted-foreground text-xs">
+              {t("audiocpp.models.choosePerAnima")}
+            </p>
+            <ul className="divide-border divide-y">
+              {listed.map((model) => (
+                <ModelRow key={model.id} model={model} />
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+    </>
   );
 }
 

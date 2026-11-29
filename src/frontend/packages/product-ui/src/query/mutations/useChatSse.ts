@@ -122,6 +122,8 @@ export type ChatSseTtsError = {
   output_format?: string | null;
   error?: string | null;
   code?: string | null;
+  /** For pushed audio: the speech part whose audio failed; earlier parts were spoken. */
+  part_index?: number | null;
 };
 
 type ChatSseError = {

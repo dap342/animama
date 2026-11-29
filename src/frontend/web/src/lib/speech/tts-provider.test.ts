@@ -133,8 +133,13 @@ describe("audio.cpp voice", () => {
     expect(ttsProviderOffers(undefined)).toEqual({
       gemini: false,
       audiocpp: false,
+      pocketServer: false,
     });
-    expect(ttsProviderOffers({})).toEqual({ gemini: false, audiocpp: false });
+    expect(ttsProviderOffers({})).toEqual({
+      gemini: false,
+      audiocpp: false,
+      pocketServer: false,
+    });
     for (const configured of [false, true])
       expect(
         ttsProviderOffers({
@@ -183,6 +188,21 @@ describe("audio.cpp voice", () => {
         offers: { gemini: true, audiocpp: true },
       }).provider,
     );
+  });
+
+  it("offers Pocket where only the owner's server can speak it", () => {
+    vi.stubGlobal("window", {});
+    const offers = ttsProviderOffers({
+      audiocpp_tts: { configured: true, reachable: true, pocket_ready: true },
+    });
+    expect(offers.pocketServer).toBe(true);
+    expect(isTtsProviderSupported("pocket_tts")).toBe(false);
+    expect(isTtsProviderSupported("pocket_tts", undefined, offers)).toBe(true);
+    expect(
+      getTtsProviderOptions(undefined, offers).find(
+        (option) => option.id === "pocket_tts",
+      ),
+    ).toMatchObject({ disabled: false });
   });
 
   it("keeps a saved choice with no server set, so the reply says why instead of another voice speaking", () => {

@@ -53,6 +53,11 @@ export type TtsProviderOffers = {
    * server is set (R3).
    */
   audiocpp?: boolean;
+  /**
+   * The owner's server speaks Pocket TTS (`audiocpp_tts.pocket_ready`), so
+   * Pocket is available even where the browser cannot run its engine (R2).
+   */
+  pocketServer?: boolean;
 };
 
 /** The providers a composition's runtime capabilities offer. */
@@ -65,6 +70,7 @@ export function ttsProviderOffers(
   return {
     gemini: capabilities?.gemini_tts != null,
     audiocpp: capabilities?.audiocpp_tts != null,
+    pocketServer: capabilities?.audiocpp_tts?.pocket_ready === true,
   };
 }
 
@@ -240,10 +246,13 @@ function getElevenLabsTtsUnsupportedReason(): string | undefined {
 export function isTtsProviderSupported(
   provider: TtsProvider,
   platform: RuntimePlatform = getRuntimePlatformSnapshot(),
+  offers: TtsProviderOffers = {},
 ): boolean {
   if (provider === "browser")
     return isBrowserSpeechSynthesisSupported(platform);
-  if (provider === "pocket_tts") return isPocketTtsSupported();
+  // The owner's server can speak Pocket where the browser engine cannot run.
+  if (provider === "pocket_tts")
+    return isPocketTtsSupported() || offers.pocketServer === true;
   if (provider === "elevenlabs") return isElevenLabsTtsSupported();
   if (provider === "gemini") return isGeminiTtsSupported();
   if (provider === "audiocpp") return isAudiocppTtsSupported();
@@ -256,8 +265,11 @@ export function getTtsProviderOptions(
 ): TtsProviderOption[] {
   const isDesktop = platform.isDesktop;
   const browserSupported = isBrowserSpeechSynthesisSupported(platform);
-  const pocketSupported = isPocketTtsSupported();
-  const pocketReason = getPocketTtsUnsupportedReason();
+  const pocketSupported =
+    isPocketTtsSupported() || offers.pocketServer === true;
+  const pocketReason = pocketSupported
+    ? undefined
+    : getPocketTtsUnsupportedReason();
   const elevenlabsSupported = isElevenLabsTtsSupported();
   const elevenlabsReason = getElevenLabsTtsUnsupportedReason();
 
@@ -329,7 +341,7 @@ export function resolvePreferredTtsProvider({
     savedProvider &&
     (savedProvider !== "gemini" || offers.gemini === true) &&
     (savedProvider !== "audiocpp" || offers.audiocpp === true) &&
-    isTtsProviderSupported(savedProvider, platform)
+    isTtsProviderSupported(savedProvider, platform, offers)
   ) {
     return {
       provider: savedProvider,

@@ -200,6 +200,23 @@ class AudiocppCloneError(ValueError):
     """The Voice content is not a usable audio.cpp clone."""
 
 
+def _read_verified(store: ContentStore, file: CatalogContentFile, limit: int) -> bytes:
+    """At most ``limit + 1`` bytes of a registered file, verified against its recorded size and hash."""
+
+    opened = store.open_verified_file(
+        source=file.source,
+        source_mount_id=file.source_mount_id,
+        relative_path=file.relative_path,
+        expected_size_bytes=file.size_bytes,
+        expected_sha256=file.sha256,
+        media_type=file.media_type,
+    )
+    try:
+        return opened.handle.read(limit + 1)
+    finally:
+        opened.handle.close()
+
+
 async def read_audiocpp_clone(
     store: ContentStore, item: CatalogContentEntry, document: VoiceDocumentV1
 ) -> AudiocppClone:
@@ -211,32 +228,40 @@ async def read_audiocpp_clone(
     reference, transcript = by_role.get("engine_reference"), by_role.get("reference_transcript")
     if reference is None:
         raise AudiocppCloneError("The audio.cpp clone lacks its reference")
-
-    def read(file: CatalogContentFile, limit: int) -> bytes:
-        opened = store.open_verified_file(
-            source=file.source,
-            source_mount_id=file.source_mount_id,
-            relative_path=file.relative_path,
-            expected_size_bytes=file.size_bytes,
-            expected_sha256=file.sha256,
-            media_type=file.media_type,
-        )
-        try:
-            return opened.handle.read(limit + 1)
-        finally:
-            opened.handle.close()
-
     try:
-        reference_wav = await asyncio.to_thread(read, reference, MAX_ENGINE_REFERENCE_BYTES)
+        reference_wav = await asyncio.to_thread(_read_verified, store, reference, MAX_ENGINE_REFERENCE_BYTES)
         validate_engine_reference(reference_wav)
         text = (
-            validate_reference_transcript(await asyncio.to_thread(read, transcript, MAX_REFERENCE_TRANSCRIPT_BYTES))
+            validate_reference_transcript(
+                await asyncio.to_thread(_read_verified, store, transcript, MAX_REFERENCE_TRANSCRIPT_BYTES)
+            )
             if transcript is not None
             else ""
         )
     except Exception as exc:  # Unreadable, changed or invalid bytes all leave the clone unusable.
         raise AudiocppCloneError("The audio.cpp clone could not be read") from exc
     return AudiocppClone(reference_wav=reference_wav, transcript=text or None)
+
+
+async def read_pocket_clone_reference(
+    store: ContentStore, item: CatalogContentEntry, document: VoiceDocumentV1
+) -> bytes:
+    """An equipped Pocket clone's ``engine_reference`` WAV, which the owner's server clones from (#962 P12).
+
+    A clone saved before references existed has none, so the browser engine speaks it.
+    """
+
+    if document.codec != POCKET_CLONE_CODEC:
+        raise AudiocppCloneError("The Voice content is not a Pocket clone")
+    reference = next((file for file in item.files if file.role == "engine_reference"), None)
+    if reference is None:
+        raise AudiocppCloneError("The Pocket clone has no reference for the server")
+    try:
+        reference_wav = await asyncio.to_thread(_read_verified, store, reference, MAX_ENGINE_REFERENCE_BYTES)
+        validate_engine_reference(reference_wav)
+    except Exception as exc:  # Unreadable, changed or invalid bytes all leave the reference unusable.
+        raise AudiocppCloneError("The Pocket clone's reference could not be read") from exc
+    return reference_wav
 
 
 def validate_pocket_clone_files(

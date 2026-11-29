@@ -15,7 +15,10 @@ Authorized scope: the whole plan, Phases 1–6, by the owner's approval on
 
 - **G1 — Pocket parity listening (owner, after Phase 1, before Phase 5).**
 - **G2 — acceptance on the M5 (owner, after the final integration review):**
-  a desktop build from this branch with a real audio.cpp server.
+  a desktop build from this branch with a real audio.cpp server. Expected
+  behaviour to know: a server that hangs rather than stops keeps a Pocket
+  reply silent for up to 120 s before the browser takes over, and a part whose
+  audio partly arrived is spoken again from its start.
 - **G3 — Windows check (owner):** the same flow on the Windows PC from source.
 - **Downloads:** every new download (the audio.cpp source archive and its
   server-frontends module for the Phase 1 build, any model file) is named with
@@ -70,7 +73,9 @@ Ownership and boundaries:
 - [x] Phase 1: Server contract proofs. Done 2026-11-28 (light; covered by
       the final integration review), commit `4f5464054`. G1's listening page
       is ready.
-- [ ] Gate G1: owner listening check of server against browser Pocket.
+- [x] Gate G1: owner listening check of server against browser Pocket.
+      Passed 2026-11-29: the owner heard the same voices ("They sound the
+      same") on the private parity page.
 - [x] Phase 2: Server setting, token, client and discovery (backend). Done
       2026-11-28 (high risk; Code Review #3 passed after two repair rounds),
       commit `686543d74`.
@@ -81,7 +86,10 @@ Ownership and boundaries:
       Done 2026-11-28 (high risk). Code Review #3, the last round, found one
       blocker, a missing method on a test fake; it was fixed and checked, and
       the owner accepted the fix without another recheck.
-- [ ] Phase 5: Pocket through the server, with browser fallback (needs G1).
+- [x] Phase 5: Pocket through the server, with browser fallback. Done
+      2026-11-29 (high risk). Code Review #1 found one blocker (renaming a
+      clone deleted its server reference); the repair recheck passed, with
+      two optional notes deferred to the final integration review.
 - [ ] Phase 6: Guidance, documentation and ADR.
 - [ ] Final integration review, then the full pre-push suite (after asking
       the owner).
@@ -243,6 +251,23 @@ relative to the owning package unless stated.
   pinned specs declares a type, so discovery keeps only safe types.
 - **Some built-in voices have non-ASCII names.** Ming 3.0 Audio Tiny names 6
   of its 484 voices in Chinese.
+
+**Phase 5 (2026-11-29):**
+
+- **The runtime hides a clone's reference.** The runtime voice projection
+  lists only the `.bin` catalog, so the browser could not tell which Pocket
+  clones the server can speak. The runtime voice now says so
+  (`has_engine_reference`) without listing the file.
+- **The chat-option merge drops unknown transports.** `_normalize_tts_options`
+  kept only `auto` and `direct`, so a request validated with `transport:
+  "server"` reached the turn as browser Pocket and produced no speech frames.
+  The golden transcript caught it; the merge now keeps the server transport and
+  its voice.
+- **Pocket's browser engine loaded before the choice was known.** While the
+  Anima's runtime loads, its mounted voice reads as unavailable, so the first
+  renders resolved no server voice and warmed up the browser engine. The
+  manual check showed the worker starting; playback now waits until the
+  capabilities, the Anima and its equipped voice are known.
 
 ## Decision Log
 
@@ -461,7 +486,9 @@ Spec decisions D1–D21 are in the
   turn without speech frames. When the hosted composition adopts this contract
   at its next repin, its chat-turn services must add `audiocpp_speech`
   returning `None`; without it, a hosted turn that asks for `audiocpp` would
-  fail inside the stream. Cloud is not changed in this plan (D1).
+  fail inside the stream. Since Phase 5 a `pocket_tts` turn with `transport:
+  "server"` reads the port too (`product_http/chat/stream.py`), and with no
+  port it has no speech frames. Cloud is not changed in this plan (D1).
 
 ## Implementation orientation
 
@@ -1580,6 +1607,205 @@ clone speak through the server; stopping the server mid-reply finishes the
 reply in the browser.
 
 Completion: no reply goes silent across the fault cases. Review passes.
+
+#### Phase 5 results (2026-11-29)
+
+Starting source `7c7834b34` (Phase 4), after G1 passed. Implemented as
+planned, except where noted:
+
+- **Backend server mode.** The chat request asks for it with
+  `{provider: "pocket_tts", transport: "server", pocket_voice, finalized_chunking:
+  "sentence"}`; `pocket_voice` is `{kind: "builtin", id}` (a name matching
+  `^[a-z0-9][a-z0-9_]{0,63}$`) or `{kind: "clone"}`, and the dispatch contract
+  refuses either half without the other. `PocketServerFinalizedProvider`
+  resolves the Pocket model once per reply (`pocket_model()`: the only one, or
+  the owner's choice; otherwise `audiocpp_no_pocket_model`,
+  `…_pocket_model_missing` or `…_pocket_model_not_chosen`), sends a built-in
+  voice by name and a clone's `engine_reference` inline, and sends no tone or
+  language. A voice the server lacks, before or during its audio, and a clone
+  without a usable reference are `pocket_voice_not_on_server`. Every
+  `tts.error` frame now names a `part_index`: the first part whose audio has
+  not all been sent (`FinalizedTtsStreamBootstrap.resume_part`).
+  `domain/pocket_speech_text.py` ports `spellOutEnglish(stripTags())`;
+  `tests/fixtures/pocket-speech-text-cases.json` (288 cases, values produced
+  by the TypeScript) runs in pytest and Vitest. A legacy per-Anima catalog
+  never asks for the server.
+- **Browser.** Pocket counts as supported where the browser or the server can
+  run it (`pocketServer` offer from `pocket_ready`). `resolvePocketServerVoice`
+  picks the server voice in `useChatSession`, which passes the same choice to
+  the request (`chatTtsDispatchOptions`), the finalized-audio policy and
+  `useTtsPlayback`; the run takes it from the request's own snapshot
+  (`ChatSpeechPolicy.runPlayback`, handed to `startTtsRun`). A clone is known
+  to the server by its item and revision. A server run plays through the finalized runtime, which
+  names it `audiocpp` to the PCM tap, so lip-sync starts a new plan when the
+  browser engine takes over. The browser engine is neither warmed up nor
+  preloaded while the server speaks, nor while the capabilities, the Anima or
+  its equipped voice still load, since the choice is not known until then (the
+  manual check caught the engine loading in that gap). A clone's server
+  eligibility comes from the issued runtime, so it holds before the browser's
+  catalog is prepared. `fallBackFromPocketServer` (product-ui
+  calls it before the skip mark) lets the audio that arrived play out, then
+  speaks the reply in the browser from the failed `part_index` (the whole
+  reply when the failure names none), and ends a reply with nothing left;
+  later frames for the run are ignored. `usePocketServerVoicesStore`
+  remembers voices the server lacked for the app session.
+- **Clone save.** Pocket clones also store `reference.wav`
+  (`engine_reference`), best effort: a recording Web Audio cannot turn into a
+  reference still saves and speaks in the browser. The reference helpers moved
+  to `lib/speech/engine-reference.ts`, shared by both clone codecs.
+  **Deviation (runtime contract):** the runtime voice projection lists only a
+  clone's `.bin` catalog, so the browser could not see a reference. The
+  runtime voice now carries `has_engine_reference` (the file stays in the
+  library; the backend reads it).
+- **App Settings.** The audio.cpp section shows the Pocket model in use, a
+  choice when the server has several (saved with the address), the reason when
+  none is usable and a pointer to installing Animama's voices. Strings and the
+  six new codes are in five locales; `ttsWarningText` words the Pocket server
+  codes.
+- **Voices command.** `scripts/models/audiocpp_pocket_voices.py install|check
+  --package-dir DIR` copies the core voices from the browser speech set and
+  any voices downloaded in Animama into `embeddings/`, each verified against
+  its pinned size and SHA-256 while copied; identical files are left alone,
+  different ones kept unless `--replace`, links refused. Its use is documented
+  in Phase 6's guide.
+- **Docs.** `gemini-tts.md` no longer says the Pocket fallback applies only
+  to an ElevenLabs decline.
+
+Manual check (2026-11-29) on task stack `animama-audiocpp` (development mode,
+`http://localhost:9100`), driven with headless Chromium at 1440×900. The
+upstream v0.9.6 release served Pocket (with Kokoro and Ming) on loopback,
+reached through `host.docker.internal`; its Pocket package held the Azelma,
+Clara, Eve and Michael voice files, which `audiocpp_pocket_voices.py check`
+reported as installed and identical (the other 34 voices as not downloaded
+here):
+
+- App Settings → Voice showed "PocketTTS speaks through this server with
+  PocketTTS English." with the voice-install pointer. Annie was set to PocketTTS
+  with Azelma.
+- Spoken turns asked for `transport: "server"` with `{kind: "builtin", id:
+  "azelma"}`; the server's audio played at 24 kHz (3.4 to 4.1 s per reply,
+  tagged `audiocpp` on the PCM tap) with spelled-out parts such as "I have two
+  cats." and "It's seven p.m.". The browser engine did not load on the chat
+  page after the warm-up fix (it did before it).
+- Stopping the server mid-reply: parts 0–2 had arrived when the stream failed
+  in part 2 (`audiocpp_stream_failed`, `part_index` 2). The 9.1 s received
+  played out, then the browser spoke 101 characters, parts 2 and 3 only, for
+  7.4 s. One audio start, one natural end, no notice.
+- With Michael's file hidden from the server, the first reply got
+  `pocket_voice_not_on_server` and the browser spoke all of it; the second
+  reply in the same page asked for no server speech and spoke in the browser.
+  The file was restored afterwards.
+
+Not checked here: a new Pocket clone through the server (the stack's browser
+cloning model is not downloaded, and downloading it needs the owner's
+approval) and how any voice sounds; tests cover the clone path, and G2 covers
+both.
+
+Phase 5 check record (worktree `stoic-hypatia-5417de`, code tree
+`cdc49b184b3af57512b573492069654b2aea4eff`: `7c7834b34` plus the Phase 5
+changes, with this plan file at its `7c7834b34` content). Rows marked † ran on
+an earlier tree that differs only in the frontend warm-up hold, the mounted
+clone's server flag and their tests:
+
+| Command | Directory | Result |
+|---|---|---|
+| `pnpm verify` (heavy slot) | `src/frontend` | Passed: 747 test files, 7481 tests (2 skipped), lint, types and build |
+| `pnpm -s i18n:check`; `pnpm -s openapi-ts:check`; `pnpm -s prettier:check` | `src/frontend` | Passed; Generated SDK is current (17 files) |
+| `pnpm packages:check` | `src/frontend` | Passed |
+| `pnpm --filter @animama/product-ui test` (heavy slot) | `src/frontend` | 55 passed, including the three Pocket server cases |
+| † `uv run --no-sync pytest -q` on `test_pocket_server_speech`, `test_pocket_speech_text`, `test_anima_chat_sse`, `test_chat_sse_golden`, `test_audiocpp_pocket_voices`, `test_audiocpp_tts`, `test_audiocpp_voice_content`, `test_pocket_voice_content`, `test_anima_runtime_bundles`, `test_content_package_voice_admission`, the other `test_audiocpp*` and `test_*runtime*` files (heavy slot) | root | 893 passed |
+| † `make mypy` (heavy slot) | root | No issues in 996 files |
+| † `uv run --no-sync ruff check`; `ruff format --check src/backend tests scripts/models` | root | Passed |
+| † `python3 scripts/public-release/check_source.py` against a temporary index holding the new files | root | Every tracked file covered once |
+| `python3 scripts/models/audiocpp_pocket_voices.py check --package-dir <Phase 1 Pocket package>` | root | Four voices installed and identical; 34 not downloaded here; exit 0 |
+| The manual check above | `.animama-drafts/audiocpp-phase5` | As described |
+
+Unrun: the full pre-push suite (P17), a real Electron window, a Pocket clone
+through a live server, and listening (G2).
+
+#### Code Review #1 Findings
+
+Independent `sdlc-reviewer`, high-risk tier, initial review, on code tree
+`cdc49b18` (the full tree with plan edits, `e2532837`, was unchanged after
+it). It reran the backend tests in the record (893), `mypy`, `ruff`, the
+import boundary check, product-ui (55), `openapi-ts:check`, `tsc -b` and
+ESLint on the changed web files; host Vitest was not rerun, since the record's
+run used the same tree.
+
+- **P5-R1-F1 (blocking, R2, P12):** renaming a Pocket clone kept only its
+  recording and catalog, and typed Save deletes companions the descriptor
+  leaves out, so a rename deleted `reference.wav` and the clone stopped
+  speaking through the server for good.
+- **P5-R1-F2:** a clone the server could not use was remembered by the
+  Anima's voice-slot binding, which survives equipping another clone, so a
+  good clone in the same slot stayed in the browser until reload.
+- **P5-R1-F3:** the bootstrap's outer exception handler, and the
+  `missing_tts_text` frame, sent `tts.error` without `part_index`, so an
+  unexpected failure mid-reply made the browser repeat parts already heard.
+- **P5-R1-F4:** `startTtsRun` read the hook's latest server choice after
+  `createChat` was awaited, while the request used the earlier render's: a
+  capability change in between could start a server run for a browser request,
+  leaving the reply silent and its speech never ended.
+- **P5-R1-F5:** a built-in voice was not checked against the Anima's binding,
+  as plan step 1 says.
+- **Other notes:** a misplaced docstring in `tts.py`; P23 should name the new
+  `pocket_tts` server trigger; `chat.md` still called `part_index` diagnostic
+  only; playback logged the saved voice key; the voices command allowed a
+  leading underscore the backend refuses; a hung (not stopped) server keeps a
+  reply silent for up to 120 s before the browser takes over; a part whose
+  audio partly arrived is spoken again from its start.
+
+#### Code Review #1 Revisions
+
+- **P5-R1-F1 (fixed):** `renameSavedVoiceClone` keeps at most one
+  `engine_reference` with the catalog and recording, in the descriptor and the
+  retained files. A rename test with a reference checks both.
+- **P5-R1-F2 (fixed):** `serverClone` is `<item_id>@<revision>` from the issued
+  runtime's source; the mount test checks that another item in the same slot
+  gets its own key.
+- **P5-R1-F3 (fixed):** the bootstrap tracks `resume_part`, the first part
+  whose audio has not all been sent, and every `tts.error` names it. A test
+  raises mid-part and expects that part.
+- **P5-R1-F4 (fixed):** the speech policy carries `runPlayback` (opaque to
+  product-ui), which `startTtsRun` receives from the same snapshot as the
+  request; playback uses it over its current choice. Tests cover both
+  directions and the product-ui hand-over.
+- **P5-R1-F5 (declined, deviation from step 1):** the browser names a built-in
+  voice only when its mounted runtime has no equipped Voice, and a client with
+  a stale runtime would speak the same stale voice in its browser fallback, so
+  refusing it would change where that voice is generated, not which voice
+  speaks. The backend checks the name, and for a clone reads the Anima's
+  current binding, since it needs the reference.
+- **Other notes:** the docstring is back on its constant; P23 names the
+  `pocket_tts` server trigger; `chat.md` says what `part_index` is for; the log
+  names only the voice kind; the voices command uses the backend's name rule.
+  The 120 s wait and the repeated part are recorded for G2.
+
+Repair checks (code tree `9e7e3302b575b561c0c556f5ecde2af7e0a8ba9e`, after Code
+Review #1's revisions): `pnpm verify` (heavy slot) passed with 747 test files
+and 7483 tests (2 skipped), lint, types and build; product-ui 55 passed;
+`uv run --no-sync pytest -q` on `test_pocket_server_speech`,
+`test_pocket_speech_text`, `test_anima_chat_sse`, `test_chat_sse_golden`,
+`test_audiocpp_pocket_voices`, `test_audiocpp_tts`, `test_audiocpp_voice_content`
+and `test_pocket_voice_content` passed (560); `make mypy`, `ruff`, Prettier,
+`openapi-ts:check` and the licence check passed.
+
+#### Code Review #2 Findings and Revisions
+
+The same reviewer's targeted recheck of repair round 1, on code tree
+`9e7e3302`, passed: P5-R1-F1 to F4 are resolved, and F5's reason holds. It
+reran the Pocket, chat and audio.cpp backend tests with `test_gemini_tts`
+(590 passed), `mypy`, `ruff`, product-ui (55), `tsc -b` and ESLint on the
+changed web files.
+
+- **P5-R2-F1 (optional):** two paths still read the hook's latest server
+  choice rather than the run's snapshot: `appendToken` restarting a cancelled
+  run, and the guard for a browser that cannot run Pocket. Both need a
+  mid-run cancel or a capability change during chat creation. **Deferred** to
+  the final integration review.
+- **P5-R2-F2 (optional):** `runPlayback` is typed `unknown` across product-ui,
+  so the web side casts it. **Deferred** to the final integration review, as a
+  style point.
 
 ### Phase 6: Guidance, documentation and ADR
 

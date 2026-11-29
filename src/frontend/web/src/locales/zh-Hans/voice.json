@@ -22,6 +22,14 @@
       "streams": "流式输出",
       "title": "此服务器上的模型"
     },
+    "pocket": {
+      "choose": "选择模型",
+      "model": "PocketTTS 模型",
+      "saved": "已保存 PocketTTS 模型。",
+      "speaksWith": "PocketTTS 通过此服务器上的 {{model}} 说话。",
+      "title": "PocketTTS",
+      "voices": "请在服务器上安装 Animama 的 PocketTTS 语音，使其听起来一样。服务器上没有的语音会在浏览器中说话。"
+    },
     "server": {
       "address": "服务器地址",
       "addressHelp": "这台电脑上的 audio.cpp 服务器：localhost 或环回地址，在 Docker 中则使用 host.docker.internal。",

@@ -11,9 +11,10 @@ const NEXT_BUFFER_START_LEAD_SEC = 0.02;
 
 type AudioEndedReason = "natural" | "error";
 
-// Plays the PCM a finalized provider (Gemini or audio.cpp) pushes over the chat
-// stream, each chunk at the rate its `output_format` names; the caller attaches
-// the run's provider to these events.
+// Plays the PCM a finalized provider (Gemini or audio.cpp, including Pocket
+// spoken by the owner's audio.cpp server) pushes over the chat stream, each
+// chunk at the rate its `output_format` names; the caller attaches the run's
+// provider to these events.
 type UseFinalizedTtsRuntimeOptions = {
   onAudioStarted?: (event: {
     runId: string;

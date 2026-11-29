@@ -52,11 +52,15 @@ from animama.logging_config import get_logger
 from animama.product_http.chat.tts import AUDIOCPP_VOICE_MISSING
 from animama.product_http.ports import AudiocppVoiceChoice, ProductRefusal
 from animama.server.audiocpp import (
+    AUDIOCPP_NO_POCKET_MODEL,
+    AUDIOCPP_POCKET_MODEL_MISSING,
+    AUDIOCPP_POCKET_MODEL_NOT_CHOSEN,
     AUDIOCPP_SERVER_NOT_SET,
     audiocpp_client,
     confirmed_style,
     discover,
     family_for,
+    pocket_choice,
     takes_clones,
     voice_route,
 )
@@ -74,6 +78,9 @@ _formats: dict[tuple[str, str, str, str | None], AudioFormat] = {}
 """Each model's audio format, learned from a WAV reply, by server address, version, model ID and file."""
 _REFUSAL_STATUS = {
     AUDIOCPP_SERVER_NOT_SET: status.HTTP_409_CONFLICT,
+    AUDIOCPP_NO_POCKET_MODEL: status.HTTP_409_CONFLICT,
+    AUDIOCPP_POCKET_MODEL_MISSING: status.HTTP_409_CONFLICT,
+    AUDIOCPP_POCKET_MODEL_NOT_CHOSEN: status.HTTP_409_CONFLICT,
     AUDIOCPP_MODEL_MISSING: status.HTTP_404_NOT_FOUND,
     AUDIOCPP_VOICE_MISSING: status.HTTP_409_CONFLICT,
     AUDIOCPP_UNAUTHORIZED: status.HTTP_401_UNAUTHORIZED,
@@ -208,6 +215,17 @@ class LocalAudiocppSpeech:
 
     async def check_server(self) -> None:
         await self._server()
+
+    async def pocket_model(self) -> str:
+        settings = await self._server()
+        try:
+            discovery = await discover(self._app, settings)
+        except AudiocppError as exc:
+            raise _refusal(exc.code) from None
+        model, reason = pocket_choice(settings, discovery.models)
+        if model is None:
+            raise _refusal(reason or AUDIOCPP_NO_POCKET_MODEL)
+        return model.id
 
     async def _listed_voices(self, client: AudiocppClient, model: AudiocppModel) -> frozenset[str]:
         """The voices the server lists for ``model``, asked once per reply."""

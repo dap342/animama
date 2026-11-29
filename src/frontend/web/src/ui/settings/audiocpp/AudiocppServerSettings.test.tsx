@@ -1,5 +1,11 @@
 // @vitest-environment happy-dom
-import { act } from "react";
+import {
+  act,
+  Children,
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -67,6 +73,63 @@ vi.mock("@/ui/settings/DesktopCredentialsPanel", () => ({
   useDesktopCredentialsAvailable: () => fixture.desktop,
 }));
 vi.mock("sonner", () => ({ toast: fixture.toast }));
+// A native stand-in for the Radix select, which happy-dom cannot open: one
+// <select> per Select, named by its trigger's label, with its items as options.
+vi.mock("@/ui/components/select", () => {
+  function SelectTrigger() {
+    return null;
+  }
+  function SelectValue() {
+    return null;
+  }
+  function SelectContent({ children }: { children: ReactNode }) {
+    return <>{children}</>;
+  }
+  function SelectItem({
+    value,
+    disabled,
+    children,
+  }: {
+    value: string;
+    disabled?: boolean;
+    children: ReactNode;
+  }) {
+    return (
+      <option value={value} disabled={disabled}>
+        {children}
+      </option>
+    );
+  }
+  function Select({
+    value,
+    onValueChange,
+    disabled,
+    children,
+  }: {
+    value: string;
+    onValueChange: (value: string) => void;
+    disabled?: boolean;
+    children: ReactNode;
+  }) {
+    const trigger = Children.toArray(children).find(
+      (child): child is ReactElement<{ "aria-label"?: string; id?: string }> =>
+        isValidElement(child) && child.type === SelectTrigger,
+    );
+    return (
+      <select
+        id={trigger?.props.id}
+        aria-label={trigger?.props["aria-label"]}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onValueChange(event.currentTarget.value)}
+      >
+        <option value="" />
+        {children}
+      </select>
+    );
+  }
+  return { Select, SelectContent, SelectItem, SelectTrigger, SelectValue };
+});
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -166,7 +229,10 @@ beforeEach(() => {
   fixture.getStatus.mockImplementation(async () => ({ data: fixture.status }));
   fixture.listModels.mockImplementation(async () => ({ data: fixture.models }));
   fixture.update.mockImplementation(async ({ body }) => {
-    fixture.status = savedStatus({ base_url: body.base_url });
+    fixture.status = savedStatus({
+      base_url: body.base_url,
+      pocket_model_id: body.pocket_model_id ?? null,
+    });
     return { data: fixture.status };
   });
   fixture.clear.mockImplementation(async () => {
@@ -335,6 +401,74 @@ describe("App Settings → Voice → audio.cpp", () => {
     );
     await click(button("Save"));
     expect(fixture.apply).not.toHaveBeenCalled();
+  });
+
+  describe("PocketTTS through the server", () => {
+    const pocket = (id: string) => ({
+      id,
+      family: "pocket_tts",
+      display_name: "PocketTTS",
+      variant: id === "pocket" ? null : "small",
+      streaming: true,
+    });
+
+    it("speaks with the server's only Pocket model, and says to install the voices", async () => {
+      fixture.models = { models: [], pocket_models: [pocket("pocket")] };
+      await render();
+
+      expect(text()).toContain(
+        "PocketTTS speaks through this server with PocketTTS.",
+      );
+      expect(text()).toContain("Install Animama's PocketTTS voices");
+      expect(container.querySelector("#audiocpp-pocket-model")).toBeNull();
+    });
+
+    it("asks which of several models to use, and saves the choice with the address", async () => {
+      fixture.status = savedStatus({
+        pocket_reason: "audiocpp_pocket_model_not_chosen",
+      });
+      fixture.models = {
+        models: [],
+        pocket_models: [pocket("pocket"), pocket("pocket-small")],
+      };
+      await render();
+      expect(text()).toContain(
+        "This audio.cpp server has more than one PocketTTS model.",
+      );
+
+      const select = container.querySelector<HTMLSelectElement>(
+        "#audiocpp-pocket-model",
+      )!;
+      await act(async () => {
+        select.value = "pocket-small";
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await settle();
+
+      expect(fixture.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          body: {
+            base_url: "http://127.0.0.1:8080",
+            pocket_model_id: "pocket-small",
+          },
+        }),
+      );
+      expect(fixture.toast.success).toHaveBeenCalledWith(
+        "PocketTTS model saved.",
+      );
+    });
+
+    it("says Pocket speaks in the browser on a server without a Pocket model", async () => {
+      fixture.status = savedStatus({
+        pocket_reason: "audiocpp_no_pocket_model",
+      });
+      fixture.models = { models: [], pocket_models: [] };
+      await render();
+
+      expect(text()).toContain(
+        "This audio.cpp server has no PocketTTS model, so PocketTTS speaks in the browser.",
+      );
+    });
   });
 
   it("shows nothing where the composition offers no audio.cpp voice", async () => {
