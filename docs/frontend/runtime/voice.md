@@ -176,9 +176,10 @@ that engine. Lease failures are logged and never stop dictation.
 | Provider     | Source                       | Primary path           | Notes                                                                                                                                |
 | ------------ | ---------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `browser`    | `speechSynthesis`            | fallback/simple speech | queue of utterances                                                                                                                  |
-| `pocket_tts` | local worker/worklet runtime | primary voice UX       | detailed below; preferred for avatar sync                                                                                            |
+| `pocket_tts` | local worker/worklet runtime | primary voice UX       | detailed below; preferred for avatar sync; spoken by the owner's audio.cpp server when it has a Pocket model, with this runtime as fallback |
 | `elevenlabs` | ElevenLabs WS                | streamed speech output | realtime Eleven v4 Turbo streams text chunks over the Text to Dialogue socket                                                        |
 | `gemini`     | Gemini via `chat:sse`        | streamed speech output | offered only with the `gemini_tts` capability; plays backend-pushed sentence audio                                                   |
+| `audiocpp`   | owner's server via `chat:sse` | streamed speech output | offered only with the `audiocpp_tts` capability; plays backend-pushed audio at the model's own rate                                 |
 
 ## Core Concepts and IDs
 
@@ -1039,6 +1040,8 @@ Provider ids:
 - `elevenlabs`
 - `gemini` (only when runtime capabilities report `gemini_tts`; never chosen
   automatically)
+- `audiocpp` (only when runtime capabilities report `audiocpp_tts`; never
+  chosen automatically)
 
 ### TTS run lifecycle
 
@@ -1110,6 +1113,40 @@ request per sentence, and plays through the finalized server-audio runtime.
 A `tts.error` ends that reply's speech with the "Text-to-speech unavailable"
 notice; there is no Pocket fallback. See [Gemini TTS](gemini-tts.md) for
 availability, the key, settings, error codes and Google's terms.
+
+### audio.cpp TTS
+
+`audiocpp` audio arrives as backend-pushed `tts.audio` frames at the model's
+own rate (`pcm_<rate>`) and plays through the finalized server-audio runtime,
+like Gemini. The provider is offered wherever the composition reports
+`audiocpp_tts`, never chosen automatically, and an Anima picks its model and
+voice in its Voice section. A `tts.error` ends the reply's speech with the
+code's wording; no other voice speaks it. See
+[audio.cpp TTS](../../backend/integrations/voice-and-speech.md#audiocpp-tts).
+
+### Pocket TTS through the owner's server
+
+When `audiocpp_tts.pocket_ready` is true, Pocket counts as supported even where
+the browser cannot run its engine. `useChatSession` resolves the server voice
+once per render (`resolvePocketServerVoice`): a built-in voice by name, or the
+equipped clone when the issued runtime says it keeps a reference
+(`has_engine_reference`). A legacy per-Anima catalog, the custom voice slot, a
+clone saved without a reference, or a voice the server lacked this session
+(`usePocketServerVoicesStore`) stays in the browser. The same choice goes to
+the request (`chatTtsDispatchOptions`), the finalized-audio policy and
+`useTtsPlayback`.
+
+- A server run plays through the finalized runtime, tagged `audiocpp` on the
+  PCM tap, so lip-sync starts a new plan if the browser takes over.
+- The browser engine is not warmed up or preloaded while the server speaks, nor
+  while the capabilities, the Anima or its equipped voice are still loading.
+- On a `tts.error`, product-ui calls `fallBackFromPocketServer` before marking
+  the run's speech skipped. The audio that arrived plays out; then the browser
+  engine speaks the reply in the same voice from the failed `part_index` (all
+  of it when the error names none), without repeating earlier parts. A
+  `pocket_voice_not_on_server` failure is remembered until the page reloads, so
+  later replies with that voice go straight to the browser. Where the browser
+  cannot run Pocket, the error ends the reply's speech with its wording.
 
 ### Pocket TTS (detailed)
 

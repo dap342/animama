@@ -434,7 +434,7 @@ The stream metadata is optional for backward compatibility:
 - `part_index` numbers the parts. The frontend trusts SSE ordering and does
   not reorder frames. Speech text keeps its part, so a Pocket reply that the
   owner's audio.cpp server fails continues in the browser from the part the
-  `tts.error` names ([voice runtime](voice.md)).
+  `tts.error` names ([voice runtime](voice.md#pocket-tts-through-the-owners-server)).
 - `part_final=true` marks the final frame for that part. A final `speech` frame
   can have an empty `text` value; that marker finalizes the accumulated speech
   without changing the assistant bubble.

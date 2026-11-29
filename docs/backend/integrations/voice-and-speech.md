@@ -84,8 +84,10 @@ Realtime TTS uses a direct browser-to-provider connection after `tts.session`.
 ## Finalized TTS
 
 Finalized speech is pushed by the backend over `chat:sse` instead of a realtime
-session. The finalized providers are Gemini (see [Gemini TTS](#gemini-tts)) and
-the owner's audio.cpp server (see [audio.cpp TTS](#audiocpp-tts)); ElevenLabs
+session. The finalized providers are Gemini (see [Gemini TTS](#gemini-tts)), the
+owner's audio.cpp server (see [audio.cpp TTS](#audiocpp-tts)) and Pocket TTS
+spoken by that server (see
+[Pocket TTS through the server](#pocket-tts-through-the-server)); ElevenLabs
 always speaks in realtime. `FinalizedTtsStreamBootstrap` in
 `product_http/chat/tts.py` starts once the main-structured speech stream has
 queued a sentence, synthesizes the speech in order, and pushes `tts.audio`, one
@@ -120,7 +122,9 @@ Response handling:
   `output_format`, without `part_text`.
 - The stream ends with one `type: "tts.done"` after the last batch.
 - If batch setup or upstream streaming fails, the backend emits one
-  `type: "tts.error"`, skips `tts.done` and still completes the chat run.
+  `type: "tts.error"`, skips `tts.done` and still completes the chat run. The
+  error's `part_index` names the first speech part whose audio was not all
+  sent.
 
 Voice-structured responses are prompted and schematized to include
 `emotional_tone`, `emotional_intensity`, `gesture`, then `speech`. The tone and intensity
@@ -156,9 +160,10 @@ The chat model may write short bracketed directions in `speech`, such as
   instructions, chosen by the turn's speech options. With a voice on it first
   asks for `speech` that reads naturally aloud, with links, URLs, file paths,
   code, markdown, lists, tables and emoji moved to `display`. The web client
-  sends `tts` for every voice: Pocket TTS and browser speech send only
-  `enabled` and their `provider` for this rule, and the server speaks (and
-  queues speech segments) only for ElevenLabs and Gemini. Its audio-tag
+  sends `tts` for every voice: Pocket TTS in the browser and browser speech
+  send only `enabled` and their `provider` for this rule, and the server
+  speaks (and queues speech segments) only for ElevenLabs, Gemini, audio.cpp
+  and Pocket TTS through the owner's server. Its audio-tag
   rules:
   - **Gemini:** the neutral set: `[laughs]`, `[chuckles]`, `[giggles]`,
     `[sighs]`, `[gasps]`, `[breathes]`, `[short pause]`, `[long pause]` and
@@ -330,6 +335,39 @@ The server's address and token are set as in
   before a failure still plays. The server's own error text, which can name
   host paths, never reaches the browser.
 
+### Pocket TTS through the server
+
+When the owner's server has a Pocket model, the browser asks it to speak a
+Pocket reply with `dispatch_options.tts = {enabled: true, provider:
+"pocket_tts", transport: "server", pocket_voice, finalized_chunking:
+"sentence"}`. `pocket_voice` is the voice the browser resolved: `{kind:
+"builtin", id}` for a voice the server keeps by name (`^[a-z0-9][a-z0-9_]{0,63}$`),
+or `{kind: "clone"}` for the Anima's equipped Pocket clone. The dispatch
+contract refuses `transport: "server"` without a voice, and a voice without it.
+`PocketServerFinalizedProvider` in `product_http/chat/tts.py` speaks it on the
+finalized path above:
+
+- **Model.** The Pocket model the owner chose in App Settings, or the server's
+  only one (`LocalAudiocppSpeech.pocket_model`). Otherwise the reply fails with
+  `audiocpp_no_pocket_model`, `audiocpp_pocket_model_missing` or
+  `audiocpp_pocket_model_not_chosen`.
+- **Voice.** A built-in voice goes by name; audio.cpp reads it from the Pocket
+  package's `embeddings/<id>.safetensors`. A clone sends its `engine_reference`
+  WAV inline (`read_pocket_clone_reference`). No tone or language is sent.
+- **Text.** Each sentence is prepared as the browser engine would speak it,
+  tags left out and the rest spelled out as English
+  (`domain/pocket_speech_text.py`, a port of the browser's `pocketSpeechText`
+  checked by `tests/fixtures/pocket-speech-text-cases.json`), so `part_text` is
+  exactly the spoken text.
+- **Failures.** Every `tts.error` names the `part_index` of the sentence whose
+  audio failed (none before the first), so the browser can speak the rest
+  itself. A voice the server lacks, or a clone saved without a reference, is
+  `pocket_voice_not_on_server`; other failures keep their `audiocpp_*` code or
+  are `pocket_server_stream_setup_failed` / `pocket_server_stream_failed`.
+
+A legacy per-Anima voice catalog holds browser embeddings, so it is never sent
+to the server.
+
 ## Client-side speech recognition
 
 The frontend and desktop use client-side offline STT (Parakeet for English,
@@ -357,7 +395,8 @@ Each file is limited to 25 MiB. Save, scan and package admission reject malforme
 audio, non-finite embeddings, invalid dimensions and mismatched file membership.
 Format and encoder provenance may be retained in the descriptor's `provenance`.
 A Pocket clone may also retain an `engine_reference`: a mono 16-bit WAV of at
-most 15 s and 5 MiB, which an audio.cpp server clones from.
+most 15 s and 5 MiB, which an audio.cpp server clones from. New clones save one
+when Web Audio can decode the recording, and rename keeps it.
 
 An audio.cpp clone (`audiocpp-reference-v1`) holds that `engine_reference`, an
 optional typed `reference_transcript` (UTF-8 `.txt`, at most 8 KiB; models
@@ -368,7 +407,8 @@ installation: package export strips them, and an Anima package leaves out an
 audio.cpp clone entirely.
 
 The existing Anima `voice:plan`/`voice:commit` commands equip a clone by catalog
-identity. A runtime mount projects only its encoded catalog into `voice.files`;
+identity. A runtime mount projects only its encoded catalog into `voice.files`, and says
+with `has_engine_reference` whether the clone keeps a server reference;
 an original recording, when present, remains available through the owner-authorized
 registered file endpoint. Anima ZIP export excludes that recording and carries
 only the active PocketTTS clone, as described in the

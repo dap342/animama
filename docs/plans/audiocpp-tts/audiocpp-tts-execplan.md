@@ -90,7 +90,8 @@ Ownership and boundaries:
       2026-11-29 (high risk). Code Review #1 found one blocker (renaming a
       clone deleted its server reference); the repair recheck passed, with
       two optional notes deferred to the final integration review.
-- [ ] Phase 6: Guidance, documentation and ADR.
+- [x] Phase 6: Guidance, documentation and ADR. Done 2026-11-29 (light;
+      covered by the final integration review).
 - [ ] Final integration review, then the full pre-push suite (after asking
       the owner).
 - [ ] Gates G2 and G3.
@@ -1837,6 +1838,44 @@ Steps:
 
 Checks: link check by review; `python3 scripts/public-release/check_source.py`.
 Markdown is left unformatted by Prettier, per repository practice.
+
+#### Phase 6 results (2026-11-29)
+
+Starting source `ef2a5c899` (Phase 5). Light tier, covered by the final
+integration review. Facts about audio.cpp come from its v0.9.6 source (README,
+`app/server`, `docs/model_manager.md`, the frontends' `docs/bearer_auth.md`)
+and from Phase 1.
+
+- **Guide:** "Run an audio.cpp server" in `docs/backend/operations/local-models.md`
+  (the anchor the app links to): getting audio.cpp on each platform (Homebrew
+  or the release on macOS, whose release is not notarized), the model manager,
+  a minimal Pocket-plus-Kokoro config on `127.0.0.1` with a non-default port,
+  `backend` (which defaults to `cuda`) and `--no-ui`, never `--cors-origins`,
+  `--ui-management` or another host; restarting after config changes;
+  installing Animama's Pocket voices; the `bearer_auth` build and entering the
+  token; Compose and the Linux bridge address; troubleshooting rows.
+- **Backend docs:** `voice-and-speech.md` gains "Pocket TTS through the
+  server" (request, model, voice, text, failures and `part_index`), and its
+  finalized-speech, dispatch and clone-storage notes now include audio.cpp,
+  Pocket's server mode and the runtime's `has_engine_reference`.
+- **Frontend docs:** `voice.md` lists `audiocpp` in the provider table and
+  ids, and adds "audio.cpp TTS" and "Pocket TTS through the owner's server"
+  (offers, the server voice, the warm-up hold and the fallback); `chat.md`
+  links `part_index` to it (Phase 5).
+- **ADR 0042** records the owner-run server, the token and the no-path rules
+  (P19), indexed as proposed. `scripts/models/README.md` names the voices
+  command.
+- **Deviation (release note):** the repository keeps no release-notes file;
+  stable releases' notes are drafted from merged pull requests
+  (`docs/frontend/desktop/release-process.md`). The entry, with the evidence
+  limits (tested on an M5 Mac; older or Intel Macs, Windows and Linux
+  unverified), goes in the pull request description.
+
+Phase 6 check record (worktree `stoic-hypatia-5417de`, starting from
+`ef2a5c899`, documentation only): a relative-link and anchor check over the
+touched Markdown files found none broken; `check_source.py` against a
+temporary index with the new ADR covers every tracked file once. Markdown is
+left unformatted by Prettier, per repository practice.
 
 ## Final integration review
 
