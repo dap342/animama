@@ -94,8 +94,10 @@ Ownership and boundaries:
       two optional notes deferred to the final integration review.
 - [x] Phase 6: Guidance, documentation and ADR. Done 2026-11-29 (light;
       covered by the final integration review).
-- [ ] Final integration review, then the full pre-push suite (after asking
-      the owner).
+- [x] Final integration review, then the full pre-push suite (after asking
+      the owner). Review passed after one repair round (2026-11-29); the full
+      suite passed after a boundary-test listing fix and the owner's raised
+      size ceiling.
 - [ ] Gates G2 and G3.
 
 ## Surprises & Discoveries
@@ -1971,6 +1973,31 @@ changed web files and a link check.
 - **FIR-R2-F2 (optional, fixed):** the PowerShell form ran from the server's
   folder, where `animama-tts.json` is not; it now runs from the config's
   folder with the path to the server.
+
+#### Full pre-push suite
+
+Run once on the final candidate after the owner's go-ahead (2026-11-29), on an
+Apple M5 Mac with OrbStack, through the heavy slots:
+
+| Command | Directory | Revision | Result |
+|---|---|---|---|
+| `make check-test` | root | `e1563eec8` | 1 failed: the header boundary rule did not yet list the audio.cpp tests that check which token reaches the server; fixed in `929d0d9f3` |
+| `make check-test` | root | `929d0d9f3` | Passed: ruff, mypy, typed-content audit; 7214 passed, 41 skipped |
+| `pnpm verify` | `src/frontend` | `e1563eec8` (frontend unchanged since) | Passed: 749 test files, 7495 tests (2 skipped), lint, types and build |
+| `pnpm prettier:check` | `src/frontend` | `e1563eec8` | Passed |
+| `pnpm web:test:browser` | `src/frontend` | `929d0d9f3` | 143 passed |
+| `pnpm e2e:test:fast` against a disposable built stack (`animama-audiocpp-e2e`, `ANIMAMA_LLM_SKIP=1`, production build) | `src/frontend` | `e1563eec8` | 37 passed, 1 failed while the backend suite loaded the machine ("imported playback covers every supported content kind …": execution context destroyed by a navigation); rerun alone at load ~5: passed |
+| `pnpm desktop:runtime:stage -- --platform darwin --arch arm64` | `src/frontend` | `929d0d9f3` | Failed the size gate: `web_javascript` 25,524,628 bytes, over the 0.1.7 exception's 25,500,000 ceiling (78,790 bytes, 0.3%, over the 0.1.7 release, with main's later changes); every other component passed |
+| The same, then `pnpm desktop:runtime:audit -- --platform darwin --arch arm64` and `pnpm desktop:test -- runtime-packaging` | `src/frontend` | `929d0d9f3` plus the raised ceiling | Passed: manifest 4351 files, none missing or unexpected; starter Animas without diagnostics; pgvector 0.8.6; native backup restore preserved; download 396,835,827 and installed 881,939,602 bytes within limits; runtime-packaging 76 passed |
+
+The owner raised the 0.1.7 `web_javascript` exception to 25,600,000 bytes on
+both targets (2026-11-29), recorded in `size-exceptions.json`,
+`size-approvals.json` and `docs/frontend/desktop/size-decisions.md`. Before
+`pnpm install --frozen-lockfile --offline` relinked the two bumped workspace
+packages, staging refused the stale `node_modules`. The e2e stack was stopped
+afterwards, keeping its volumes; the PostgreSQL and
+pgvector source archives for staging were copied from another checkout's cache
+and match their pinned digests, so nothing was downloaded.
 
 ## Validation and acceptance
 
