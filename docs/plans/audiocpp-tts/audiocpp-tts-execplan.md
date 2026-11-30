@@ -1958,6 +1958,20 @@ schema does change, by the compliant forward revision
   else checks the in-stream error. Not rerun against a live server; skipped
   without one, as before.
 
+#### Code Review #2 Findings and Revisions
+
+The same reviewer's targeted recheck of repair round 1, on `a291aee6d` (tree
+`1e8d72ad`), passed: FIR-R1-F1 to F6 are resolved. It reran `check_source.py`,
+`ruff`, the contract test (skipped without a server), `tsc -b`, ESLint on the
+changed web files and a link check.
+
+- **FIR-R2-F1 (optional, fixed):** `http-api.md` said every finalized
+  `tts.error` names `part_index`; a reply that queued no speech has none. It
+  now says so once a speech part was queued.
+- **FIR-R2-F2 (optional, fixed):** the PowerShell form ran from the server's
+  folder, where `animama-tts.json` is not; it now runs from the config's
+  folder with the path to the server.
+
 ## Validation and acceptance
 
 | Spec acceptance | Evidence | Where |

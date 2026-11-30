@@ -1040,8 +1040,8 @@ or `{kind: "clone"}`); either without the other, or `transport: "server"` with
 another provider, is rejected with 422. Frames then carry `provider:
 "pocket_tts"` (see
 [Pocket TTS through the server](../integrations/voice-and-speech.md#pocket-tts-through-the-server)).
-Every finalized `tts.error` names `part_index`, the first speech part whose
-audio was not all sent.
+Once a speech part was queued, a finalized `tts.error` names `part_index`, the
+first speech part whose audio was not all sent.
 The route does not infer TTS setup from `main_structured_response`.
 Before model invocation, direct chat opens cached path `IDENTITY.md` in the
 active anima scope for prompt context and appends its markdown content to the

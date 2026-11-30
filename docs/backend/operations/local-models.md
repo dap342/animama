@@ -282,11 +282,11 @@ environment:
 AUDIOCPP_BEARER_AUTH_TOKEN='<a long random token>' ./audio.cpp/build/bin/audiocpp_server --config animama-tts.json --no-ui
 ```
 
-In PowerShell on Windows, from the folder that holds the built server:
+In PowerShell on Windows, from the folder that holds `animama-tts.json`:
 
 ```powershell
 $env:AUDIOCPP_BEARER_AUTH_TOKEN = '<a long random token>'
-.\audiocpp_server.exe --config animama-tts.json --no-ui
+& '<path to the built audiocpp_server.exe>' --config animama-tts.json --no-ui
 ```
 
 Then give Animama the same token. On the desktop app, enter it in App Settings
