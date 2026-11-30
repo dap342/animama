@@ -1329,14 +1329,16 @@ the public ORT 1.24.2 inventory does not replace those dependency versions.
   presets, separately from the selected voice. Downloading alone changes neither
   selection nor provider. Setup and App Settings do not contain a preset browser.
   App Settings → Voice → Text-to-Speech uses provider tabs ("PocketTTS
-  (built-in)", ElevenLabs, Gemini and the browser where offered); selecting one
+  (built-in)", ElevenLabs, Gemini, audio.cpp and the browser where offered); selecting one
   switches the provider, the provider in use is tagged "Selected", and its tab
   holds that provider's settings: the PocketTTS tab reuses the Anima cloning
   form with the encoder's state under a "Voice Clone" heading and lists the
   saved clones (`SavedVoiceClones`), each with **Use for** the Anima the
   settings were opened from when that Anima speaks with PocketTTS (the choice
   applies from the next chat mount, like any loadout change); the ElevenLabs
-  tab holds its key, the Gemini tab its key and model. There is no chunk-streaming
+  tab holds its key, the Gemini tab its key and model, and the audio.cpp tab the
+  server's address, token, status, Pocket model and model list
+  ([guide](../../backend/operations/local-models.md#run-an-audiocpp-server)). There is no chunk-streaming
   switch: ElevenLabs always streams. Setup offers
   Speech-to-Text and Text-to-Speech choices but no voice cloning.
 - Anima voice catalogs are separate user/catalog inputs; their persisted URLs

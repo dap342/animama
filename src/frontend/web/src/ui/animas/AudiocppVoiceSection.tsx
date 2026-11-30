@@ -132,7 +132,10 @@ export function AudiocppVoiceSection({
 }) {
   const { t, i18n } = useTranslation("animas");
   const modelsQuery = useAudiocppModels(serverSet);
-  const models = modelsQuery.data?.models ?? [];
+  // A disabled query keeps its cached list, so a forgotten server's models
+  // must not stay on offer.
+  const modelsData = serverSet ? modelsQuery.data : undefined;
+  const models = modelsData?.models ?? [];
   const model = models.find((item) => item.id === choice?.model_id) ?? null;
   const voices = useAudiocppVoices(model?.id ?? null, Boolean(model));
   const library = useVoiceClones({ codec: AUDIOCPP_VOICE_CLONE_CODEC });
@@ -196,7 +199,7 @@ export function AudiocppVoiceSection({
           value={model?.id ?? ""}
           // The parent reports a failed save; a dismissed confirmation is none.
           onValueChange={(value) => void saveModel(value).catch(() => {})}
-          disabled={disabled || !modelsQuery.data}
+          disabled={disabled || !modelsData}
         >
           <SelectTrigger
             id={MODEL_TRIGGER_ID}
@@ -214,12 +217,12 @@ export function AudiocppVoiceSection({
           </SelectContent>
         </Select>
       </div>
-      {choice && !model && modelsQuery.data ? (
+      {choice && !model && modelsData ? (
         <p role="alert" className="text-destructive text-xs">
           {t("voices.audiocpp.modelGone", { model: choice.model_id })}
         </p>
       ) : null}
-      {modelsQuery.data && models.length === 0 ? (
+      {modelsData && models.length === 0 ? (
         <p className="text-muted-foreground text-xs">
           {t("voices.audiocpp.noModels")}
         </p>

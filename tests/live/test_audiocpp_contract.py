@@ -185,6 +185,10 @@ def test_a_voice_name_and_a_reference_together_are_refused(client: httpx.Client,
         },
     )
 
+    # v0.9.6 refuses inside a 200 stream; a refusal before the stream is as good.
+    if result["status"] != 200:
+        assert 400 <= result["status"] < 500, result
+        return
     errors = [e for e in result["events"] if isinstance(e, dict) and e.get("type") == "error"]
     assert result["pcm"] == b"" and len(errors) == 1
 

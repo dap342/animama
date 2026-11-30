@@ -1016,9 +1016,9 @@ switch to or from a Responses (`responses`) or Anthropic
 When `dispatch_options.tts.enabled=true` and
 `dispatch_options.tts.provider="elevenlabs"`, the route resolves the
 ElevenLabs realtime session concurrently with the primary model turn and emits a
-TTS-specific session or session-error event. `dispatch_options.tts.transport`
-is request intent only; backend config decides the actual direct vs backend
-intermediary transport. `dispatch_options.tts.model_id` may request
+TTS-specific session or session-error event. For ElevenLabs,
+`dispatch_options.tts.transport` (`auto` or `direct`) is request intent only;
+backend config decides the actual direct vs backend intermediary transport. `dispatch_options.tts.model_id` may request
 `eleven_v4_turbo`, the only ElevenLabs model, which is also the default. The
 retired ids `eleven_flash_v2_5`, `eleven_multilingual_v2` and `eleven_v3` are
 accepted and mapped to it; any other id is rejected. The selected model is
@@ -1034,6 +1034,14 @@ frames. `tts.audio`, `tts.done` and `tts.error` carry the speaking `provider`
 the Anima's `speech.audiocpp` setting names the model and voice, and frames
 carry `provider: "audiocpp"`, the model ID and `output_format` `pcm_<rate>` at
 the model's own rate (see [voice and speech](../integrations/voice-and-speech.md#audiocpp-tts)).
+With `provider="pocket_tts"`, `transport: "server"` asks the owner's audio.cpp
+server to speak Pocket TTS and requires `pocket_voice` (`{kind: "builtin", id}`
+or `{kind: "clone"}`); either without the other, or `transport: "server"` with
+another provider, is rejected with 422. Frames then carry `provider:
+"pocket_tts"` (see
+[Pocket TTS through the server](../integrations/voice-and-speech.md#pocket-tts-through-the-server)).
+Every finalized `tts.error` names `part_index`, the first speech part whose
+audio was not all sent.
 The route does not infer TTS setup from `main_structured_response`.
 Before model invocation, direct chat opens cached path `IDENTITY.md` in the
 active anima scope for prompt context and appends its markdown content to the
@@ -1944,8 +1952,8 @@ Realtime chat TTS resolves the anima voice from
 token for ElevenLabs' Text to Dialogue socket, with `sync_alignment: true`.
 The session requests ElevenLabs character timing, which the browser keeps as
 lip-sync evidence; the backend never sees it.
-ElevenLabs offers no finalized chat speech; Gemini is the only provider whose
-audio the route pushes.
+ElevenLabs offers no finalized chat speech; the route pushes the audio of
+Gemini, audio.cpp and Pocket TTS through the owner's audio.cpp server.
 
 ## Gemini voice samples
 

@@ -286,6 +286,7 @@ describe("an Anima's audio.cpp voice", () => {
       choice: { model_id: "qwen3", voice: { kind: "builtin", id: "vivian" } },
       boundCloneId: null,
       disabled: false,
+      serverSet: true,
     });
     act(() => root?.unmount());
     container.remove();
@@ -293,7 +294,7 @@ describe("an Anima's audio.cpp voice", () => {
     fixtures.configured = false;
     render();
     expect(offered()).not.toContain("audiocpp");
-    expect(fixtures.section).not.toBeNull();
+    expect(fixtures.section).toMatchObject({ serverSet: false });
   });
 
   it("reads only a well-formed setting", () => {

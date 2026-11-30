@@ -282,6 +282,13 @@ environment:
 AUDIOCPP_BEARER_AUTH_TOKEN='<a long random token>' ./audio.cpp/build/bin/audiocpp_server --config animama-tts.json --no-ui
 ```
 
+In PowerShell on Windows, from the folder that holds the built server:
+
+```powershell
+$env:AUDIOCPP_BEARER_AUTH_TOKEN = '<a long random token>'
+.\audiocpp_server.exe --config animama-tts.json --no-ui
+```
+
 Then give Animama the same token. On the desktop app, enter it in App Settings
 → Voice → audio.cpp: it is encrypted and sent only to the saved address. On
 self-hosted web, set `ANIMAMA_CONNECTION_AUDIOCPP_API_KEY` and
@@ -386,7 +393,7 @@ ignored: those come from the Compose environment, like other secrets. For a nati
 | Web search Test: `json_format_disabled` | Add `json` to `search.formats` in the SearXNG `settings.yml` and restart it.                                            |
 | "… has no API key configured"        | Self-hosted web: the named variable is not set in the backend's environment; restart the stack after adding it.            |
 | The key shows as missing although it is set | The key's origin differs from the base URL's: a provider key works only at its provider's API, a connection key needs `ANIMAMA_CONNECTION_<NAME>_ORIGIN` set to the base URL's origin. On the desktop app, enter the key again after moving a connection to another address. |
-| "The audio.cpp server could not be reached." | The server is running at the saved address; from Compose on Linux, it listens on the Docker bridge address. |
+| "The audio.cpp server could not be reached." | Check that the server is running at the saved address, and from Compose on Linux that it listens on the Docker bridge address. |
 | "… requires a token that matches its own." | The server was started with `AUDIOCPP_BEARER_AUTH_TOKEN`; enter the same token in App Settings → Voice (desktop) or set it for the backend (self-hosted web). |
 | PocketTTS speaks in the browser although a server is set | App Settings → Voice → audio.cpp names the reason: no Pocket model, the chosen one gone, or several to choose from. A voice not installed on the server also speaks in the browser: run `audiocpp_pocket_voices.py check`. |
-| A Pocket reply pauses before the browser takes over | The server stopped answering mid-reply; a server that hangs rather than stops is given up on after two minutes. |
+| A Pocket reply pauses before the browser takes over | Check whether the server stopped or hangs. A stopped server is noticed at once; a hung one is given up on after two minutes while it streams, or five minutes for a sentence it speaks whole (the first reply after Animama starts, and any `offline` model). |

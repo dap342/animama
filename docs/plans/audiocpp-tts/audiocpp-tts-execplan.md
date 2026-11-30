@@ -17,8 +17,10 @@ Authorized scope: the whole plan, Phases 1–6, by the owner's approval on
 - **G2 — acceptance on the M5 (owner, after the final integration review):**
   a desktop build from this branch with a real audio.cpp server. Expected
   behaviour to know: a server that hangs rather than stops keeps a Pocket
-  reply silent for up to 120 s before the browser takes over, and a part whose
-  audio partly arrived is spoken again from its start.
+  reply silent for up to 120 s while it streams, or up to 300 s for a sentence
+  spoken whole (the first reply after the backend starts, and `offline`
+  models), before the browser takes over; and a part whose audio partly arrived
+  is spoken again from its start.
 - **G3 — Windows check (owner):** the same flow on the Windows PC from source.
 - **Downloads:** every new download (the audio.cpp source archive and its
   server-frontends module for the Phase 1 build, any model file) is named with
@@ -1892,6 +1894,69 @@ After Phase 6:
 - `pnpm desktop:runtime:audit -- --platform darwin --arch arm64` confirms the
   runtime inventory and size are unchanged.
 - The results go in the PR, with the compact revision reference.
+
+### Final integration review records
+
+#### Code Review #1 Findings
+
+Independent `sdlc-reviewer`, high-risk tier, full initial review of the whole
+plan on candidate `62d48186a` (tree `5134e4dd`; main `1abeb548d` merged
+cleanly), reusing the phase evidence. It reran 795 backend tests across the
+audio.cpp, Pocket, chat, capability, route-inventory and fresh-install files,
+`mypy`, `ruff`, the import boundary check, `audiocpp_families.py check`,
+`check_source.py`, `openapi-ts:check`, `i18n:check`, `tsc -b` and a link
+check. Security boundaries (token, paths, server error text, address, hosted
+refusal, Cloud imports) and the merge were confirmed. It noted that the
+schema does change, by the compliant forward revision
+`0005_audiocpp_server` (P1).
+
+- **FIR-R1-F1 (blocking, licence record):** the entry for
+  `src/backend/animama/resources/audiocpp-families.v1.json` said "Apache-2.0
+  (upstream portions)" without notices or an `adapted-code.md` row, so a build
+  would ship material its own record calls Apache-2.0 without the notice. The
+  owner chooses how to resolve it.
+- **FIR-R1-F2 (settles P4-R3-F2):** after Forget server, an Anima voice
+  section kept offering the old server's cached models (a disabled query keeps
+  its data), and the editor's `serverSet` was not pinned by a test.
+- **FIR-R1-F3:** `http-api.md` still said Gemini is the only pushed voice and
+  that `transport` is intent only, and named neither `pocket_voice` nor
+  `part_index`; `avatar-lipsync.md` and `voice.md`'s settings tabs omitted
+  audio.cpp; the `audiocpp_speech` port docstring omitted Pocket's trigger.
+- **FIR-R1-F4:** the guide's two-minute wait holds only while a server
+  streams (a sentence spoken whole may wait five minutes); the ADR called the
+  macOS release unsigned (it is not notarized); the token command lacked a
+  PowerShell form; one troubleshooting row was not phrased as a check.
+- **FIR-R1-F5:** `tests/live/README.md` did not list the audio.cpp contract
+  test, and `scripts/models/README.md` did not name `audiocpp_families.py`.
+- **FIR-R1-F6:** the contract test's voice-plus-reference case would fail
+  with a `KeyError` if a later server refused before streaming.
+- **Deferred items:** P5-R2-F1 and P5-R2-F2 accepted without change (narrow
+  paths with no security or persistence effect; the opaque type keeps a host
+  value out of the public package); Phase 3's Code Review #3 changes verified.
+
+#### Code Review #1 Revisions
+
+- **FIR-R1-F1 (fixed, owner decision 2026-11-29):** the owner chose to record
+  the table like the other factual catalogs: AGPL-3.0-only, keeping the
+  audio.cpp source link, with a basis saying the facts (family names,
+  statuses, languages, tasks, licence names) were read from audio.cpp v0.9.6
+  with no upstream text copied. Shipped notices stay unchanged, as the spec
+  requires; `check_source.py` covers every tracked file once.
+- **FIR-R1-F2 (fixed):** the section offers models only while a server is set
+  (`modelsData`); the section test's mock now keeps data when disabled, as
+  TanStack does, and checks no model is offered; the editor test pins
+  `serverSet` true and false.
+- **FIR-R1-F3 (fixed):** `http-api.md` describes the pushed voices, the
+  ElevenLabs-only meaning of `auto`/`direct`, `transport: "server"` with
+  `pocket_voice` and its 422s, and `part_index`; `avatar-lipsync.md` covers
+  audio.cpp parts and the server-to-browser restart; `voice.md` names the
+  audio.cpp tab; the port docstring names Pocket's trigger.
+- **FIR-R1-F4 (fixed):** the guide and G2 give both waits; the ADR says "not
+  notarized"; the guide adds the PowerShell form; the row reads as a check.
+- **FIR-R1-F5 (fixed):** both READMEs describe the commands.
+- **FIR-R1-F6 (fixed):** the case accepts a 4xx refusal before the stream,
+  else checks the in-stream error. Not rerun against a live server; skipped
+  without one, as before.
 
 ## Validation and acceptance
 

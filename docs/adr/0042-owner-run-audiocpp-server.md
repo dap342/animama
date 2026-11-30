@@ -62,7 +62,7 @@ final desktop release.
 
 - The owner installs, runs and updates audio.cpp, and adds its models, by
   following the [guide](../backend/operations/local-models.md#run-an-audiocpp-server).
-  The macOS release binary is unsigned, so the first run needs the owner's
+  The macOS release is not notarized, so its first run needs the owner's
   approval.
 - Requiring a token needs a source build with the server frontends; Animama
   can only warn about a server without one.

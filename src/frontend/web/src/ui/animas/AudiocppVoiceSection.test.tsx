@@ -27,11 +27,13 @@ const fixtures = vi.hoisted(() => ({
 }));
 
 vi.mock("@/query/hooks/useAudiocpp", () => ({
+  // Like TanStack Query, a disabled query keeps the data it already has.
   useAudiocppModels: (enabled: boolean) => {
     fixtures.modelsAsked.push(enabled);
-    return enabled
-      ? { data: { models: fixtures.models, pocket_models: [] }, isError: false }
-      : { data: undefined, isError: false };
+    return {
+      data: { models: fixtures.models, pocket_models: [] },
+      isError: false,
+    };
   },
   useAudiocppVoices: (modelId: string | null) =>
     fixtures.voicesError
@@ -325,7 +327,11 @@ describe("an Anima's audio.cpp voice choices", () => {
       "No audio.cpp server is set. Add one in App Settings → Voice.",
     );
     expect(fixtures.modelsAsked.every((enabled) => !enabled)).toBe(true);
+    // A forgotten server's cached models are not offered.
     expect(select("Model")!.disabled).toBe(true);
+    expect([...select("Model")!.options].map((option) => option.value)).toEqual(
+      [""],
+    );
   });
 
   it("returns focus after a delete to the clone list, else an enabled model picker, else the section", async () => {

@@ -558,7 +558,8 @@ class ChatTurnServices(Protocol):
     def audiocpp_speech(self) -> AudiocppSpeechPort | None:
         """Speech through the owner's audio.cpp server, or ``None`` where the composition does not offer it.
 
-        Read only when a turn asks for an audio.cpp voice; the hosted composition offers none.
+        Read only when a turn asks for an audio.cpp voice or for Pocket TTS through the server
+        (``transport: "server"``); the hosted composition offers none.
         """
         ...
 
