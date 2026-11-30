@@ -1990,6 +1990,11 @@ Apple M5 Mac with OrbStack, through the heavy slots:
 | `pnpm desktop:runtime:stage -- --platform darwin --arch arm64` | `src/frontend` | `929d0d9f3` | Failed the size gate: `web_javascript` 25,524,628 bytes, over the 0.1.7 exception's 25,500,000 ceiling (78,790 bytes, 0.3%, over the 0.1.7 release, with main's later changes); every other component passed |
 | The same, then `pnpm desktop:runtime:audit -- --platform darwin --arch arm64` and `pnpm desktop:test -- runtime-packaging` | `src/frontend` | `929d0d9f3` plus the raised ceiling | Passed: manifest 4351 files, none missing or unexpected; starter Animas without diagnostics; pgvector 0.8.6; native backup restore preserved; download 396,835,827 and installed 881,939,602 bytes within limits; runtime-packaging 76 passed |
 
+After the PR opened, the owner asked for the full browser suite: `pnpm
+e2e:test` on the disposable stack rebuilt with `--purge` at `8de63ba90`
+(production build, `ANIMAMA_LLM_SKIP=1`) passed all 40 journeys, including the
+two `@complete-anima` journeys, in 51.2 minutes at load 2–4.
+
 The owner raised the 0.1.7 `web_javascript` exception to 25,600,000 bytes on
 both targets (2026-11-29), recorded in `size-exceptions.json`,
 `size-approvals.json` and `docs/frontend/desktop/size-decisions.md`. Before
