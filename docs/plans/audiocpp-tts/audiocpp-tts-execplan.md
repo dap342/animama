@@ -2038,6 +2038,24 @@ Repair round 1 on tree `febb71e60`: both blockers fixed, no new blocker
   drive-like `a:` fails the scan in the renderer's check, the same negligible
   class as the backslash case it replaced.
 
+#### Phase 7 full pre-push suite (2026-12-05)
+
+Run after the owner's go-ahead on the M5, through the heavy slots, by
+`.animama-drafts/audiocpp-suite/suite.sh` (git-ignored):
+
+| Command | Directory | Revision | Result |
+|---|---|---|---|
+| `make check-test` | root | `64809188b` | Failed at mypy: an optional path passed to `os.path.lexists` in `runtime_core_voices`; fixed (type only) |
+| `make check-test` | root | the fix | Passed: ruff, mypy, typed-content audit; 7245 passed, 41 skipped |
+| `pnpm verify` | `src/frontend` | `64809188b` | Passed: 7508 tests (2 skipped), lint, types and build |
+| `pnpm prettier:check` | `src/frontend` | `64809188b` | Passed |
+| `pnpm web:test:browser` | `src/frontend` | `64809188b` | Passed |
+| `pnpm e2e:test:fast` on the disposable built stack `animama-audiocpp-e2e` (production build, `ANIMAMA_LLM_SKIP=1`), stopped afterwards with its volumes kept | `src/frontend` | `64809188b` | Passed |
+| `pnpm desktop:runtime:stage`, `desktop:runtime:audit` (`--platform darwin --arch arm64`), `pnpm desktop:test -- runtime-packaging` | `src/frontend` | `64809188b` | Passed: `web_javascript` 25,551,524 bytes, within the 0.1.7 exception's 25,600,000; runtime audit OK; 76 passed |
+
+The type fix changes no behaviour, so the frontend, journey and runtime steps
+were not repeated.
+
 ## Final integration review
 
 After Phase 6:

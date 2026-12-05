@@ -544,10 +544,10 @@ def runtime_core_voices(runtime_root: Path) -> list[Voice]:
         if "/" in name:
             continue
         size, sha256 = pinned(entry, path, size_key="size_bytes")
-        source: Path | None = root / path
-        reason = ""
-        if not os.path.lexists(source):
-            source, reason = None, "missing from this app"
+        candidate = root / path
+        present = os.path.lexists(candidate)
+        source = candidate if present else None
+        reason = "" if present else "missing from this app"
         voices.append(Voice(voice_id(name.removesuffix(VOICE_SUFFIX)), "core", size, sha256, source, reason))
     return voices
 
