@@ -47,6 +47,7 @@ import type {
 } from "../../../../../shared/desktop-runtime";
 import { credentialTarget } from "../../../../../shared/desktop-runtime";
 
+import { AudiocppConfigMaker } from "./AudiocppConfigMaker";
 import {
   AUDIOCPP_ADDRESS_EXAMPLE,
   AUDIOCPP_GUIDE_URL,
@@ -412,6 +413,11 @@ export function AudiocppServerSettings({ disabled }: { disabled: boolean }) {
       <p className="text-muted-foreground text-xs">
         {t("audiocpp.server.description")} <AudiocppGuideLink />
       </p>
+      <AudiocppConfigMaker
+        disabled={busy}
+        // Filled, not saved: the owner saves once the server runs.
+        onAddress={(address) => change({ baseUrl: address })}
+      />
       <form
         className="space-y-4"
         onSubmit={(event) => {

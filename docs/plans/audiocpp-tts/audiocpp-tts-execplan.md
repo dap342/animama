@@ -98,6 +98,11 @@ Ownership and boundaries:
       the owner). Review passed after one repair round (2026-11-29); the full
       suite passed after a boundary-test listing fix and the owner's raised
       size ceiling.
+- [x] Phase 7: Make a config from the desktop app (D22, added 2026-12-05
+      with the owner's approval to widen PR #979). Done 2026-12-05 (high
+      risk). Code Review #1 found two blockers (PowerShell quoting, the start
+      command's help); the repair recheck passed. The full pre-push suite and
+      the G2 step wait for the owner.
 - [ ] Gates G2 and G3.
 
 ## Surprises & Discoveries
@@ -494,6 +499,23 @@ Spec decisions D1–D21 are in the
   fail inside the stream. Since Phase 5 a `pocket_tts` turn with `transport:
   "server"` reads the port too (`product_http/chat/stream.py`), and with no
   port it has no speech frames. Cloud is not changed in this plan (D1).
+- **P24 — one implementation for the config and the voice copy (Phase 7).**
+  `src/backend/animama/runtime/audiocpp_setup.py`, standard library only,
+  scans a models folder, writes the config and installs Pocket voices. The
+  desktop main process runs it through the frozen backend
+  (`animama-runtime audiocpp-setup …`), which already carries the family table,
+  the model-asset catalog and the runtime manifest that pins the core voices.
+  `scripts/models/audiocpp_pocket_voices.py` keeps its model-store and data
+  folder lookup and imports the copy, check and install from the module, so the
+  rules (pinned size and SHA-256 while copying, identical files left alone, no
+  overwrite without `--replace`, symlinks refused) exist once.
+- **P25 — the chosen folder stays in the desktop main process (Phase 7).** The
+  native picker runs in main, which keeps the path and passes it to the child
+  as an argument. IPC carries only the owner's choices (backend, replace or
+  not); replies carry file names relative to the folder, the port, and the
+  config's path for the start command the owner copies. Nothing sends the path
+  to the backend, and the child prints only codes on failure, so logs never
+  hold it.
 
 ## Implementation orientation
 
@@ -1881,6 +1903,141 @@ touched Markdown files found none broken; `check_source.py` against a
 temporary index with the new ADR covers every tracked file once. Markdown is
 left unformatted by Prettier, per repository practice.
 
+### Phase 7: Make a config from the desktop app
+
+Review tier: high (desktop IPC, writes into a folder the owner picks, a new
+frozen-runtime command). Requirement: D22. Depends on Phases 2–6. Starting
+revision `8c62f2f80`.
+
+Steps:
+
+- **Shared module** `src/backend/animama/runtime/audiocpp_setup.py` (P24):
+  - scan: walk the chosen folder without following links, within depth and
+    entry limits, skipping hidden folders and `embeddings/`; match each `.gguf`
+    to exactly one family by the family table's variant markers or measured file
+    names, and list the rest as unknown or ambiguous;
+  - config: `host` `127.0.0.1`; the first free loopback port from 8091, never
+    8080; `backend` `metal` on macOS, otherwise the owner's choice of `cpu`,
+    `vulkan` or `cuda`; `lazy_load: true`; `max_loaded_models: 2`;
+    `mode: "streaming"` where the family streams, else `offline`; Pocket's
+    `load_options.language` from its file name; short unique IDs that pass
+    `is_audiocpp_model_id`; POSIX paths relative to the config. Written through
+    a temporary file and an atomic rename; an existing `animama-tts.json` is
+    kept unless the owner asked to replace it, and a link there is refused;
+  - Pocket voices: the script's verify-while-copying install, with core voices
+    pinned by the desktop runtime manifest and downloaded voices by the
+    model-asset catalog.
+- **Runtime CLI:** `animama-runtime audiocpp-setup scan|write|voices`, JSON on
+  standard output, only a code on standard error.
+- **Desktop main** `src/main-process/audiocpp/setup.ts` (P25): the native folder
+  picker, the chosen folder kept in main, the CLI run with it, and only the
+  summary the settings need returned. IPC `audiocpp-setup:status`,
+  `:choose-folder`, `:write-config` and `:install-voices`, main window only,
+  arguments validated; preload bridge `audiocppSetup`.
+- **App Settings → Voice → audio.cpp:** **Make a config** on the desktop's
+  main window; the backend choice off macOS; the replace question; the start
+  command with a copy button (`audiocpp_server --config <path> --no-ui`, and
+  the PowerShell form on Windows); the address field filled but not saved;
+  the Pocket voice offer and its replace question.
+- **Docs:** the guide's app path first, then the hand-written config and the
+  command; ADR 0042 decision 5; D22.
+
+Checks: `uv run pytest -q tests/test_audiocpp_setup.py
+tests/test_audiocpp_pocket_voices.py tests/test_desktop_runtime_packaging.py`; `uv run ruff
+check`; the import-boundary check; `pnpm desktop:test` for the setup and IPC
+tests; the audio.cpp settings tests; `pnpm check`; `pnpm web:lint`;
+`pnpm i18n:check`; `python3 scripts/public-release/check_source.py` with
+licence entries for the new files.
+
+G2 gains a step: make a config from the G2 models folder, start the server with
+the shown command, and connect.
+
+#### Phase 7 results (2026-12-05)
+
+Implemented (high tier). The token field change that preceded it is its own
+commit, `8c62f2f80`.
+
+- The shared module reuses `animama.utils.files` (no-follow opens, Windows
+  sharing retries), so the voice script now loads the backend's
+  standard-library domain package. It runs under a plain Python 3.15 outside
+  the virtual environment. Python 3.11 (the scripts' stated minimum) was not
+  available to try. Stock macOS Python 3.9, which the scripts never supported,
+  now stops at import.
+- Matching follows the family table only: 7 variant markers and 8 measured file
+  names, which cover the 2026-11-27 bake-off models. Other files are listed as
+  left out.
+- A scan of the G2 models folder (hard links in the worktree's
+  `.animama-drafts/audiocpp-g2/models`) matched `breeze`, `kokoro`, `ming3`,
+  `pocket`, `qwen3-1.7b-customvoice` and `gradium-phonon`, and found the Pocket
+  package with its three core voices missing.
+- A Playwright render on the dev stack, with a stubbed desktop bridge, showed
+  the macOS and Windows layouts.
+
+#### Code Review #1 Findings
+
+- **P7-R1-F1 (blocker):** `powershellQuote` doubled only `'`. PowerShell also
+  ends a single-quoted string at U+2018–U+201B, so a folder named with a curly
+  apostrophe broke the copied command and could inject code.
+- **P7-R1-F2 (blocker):** the start-command help ("run it where
+  `audiocpp_server` is") and guide step 5 were wrong on macOS and Linux, whose
+  shells do not search the current folder.
+- **P7-R1-F3:** a scan always read the voice sources, so a folder without Pocket
+  failed when the runtime manifest or catalog could not be read.
+- **P7-R1-F4:** the module re-implemented `is_link`, a no-follow open and an
+  atomic replace that `animama.utils.files` provides (with Windows reparse-point
+  opens and sharing retries).
+- **P7-R1-F5:** the refactor refused a hard-linked file already in `embeddings/`
+  and no longer turned a hashing `OSError` into `refused`.
+- **P7-R1-F6:** a different voice file whose Animama source is missing stays
+  different after a replace, but the replace offer remained.
+- **P7-R1-F7:** an unreadable models folder gave the generic error, not
+  `folder_invalid`.
+- **P7-R1-F8:** every left-out file was labelled "not recognized", whatever the
+  reason.
+- **P7-R1-F9:** the renderer's path check refused a POSIX name containing `\`
+  or longer than 1024 characters, failing the whole scan.
+- **P7-R1-F10:** the port check had no upper bound; the plan named a test file
+  that does not exist.
+
+#### Code Review #1 Revisions
+
+- **F1 fixed:** every PowerShell quote character is doubled; tested with a
+  curly apostrophe and the injection string.
+- **F2 fixed:** the help and step 5 say to run `./audiocpp_server` from its
+  folder (`.\audiocpp_server.exe` on Windows) or give its full path when it is
+  not on `PATH`, in all five locales.
+- **F3 fixed:** voice sources load only for a folder with a Pocket model, and
+  their failure becomes that package's error code; tested both ways.
+- **F4 fixed:** the module uses `animama.utils.files` (`is_link`,
+  `open_no_follow`, `replace`).
+- **F5 fixed:** files in `embeddings/` may have several links, and an unreadable
+  one is `refused` again; voice sources keep the single-link rule. Tested.
+- **F6 fixed:** the replace offer is made once per chosen folder; the different
+  files stay listed.
+- **F7 fixed:** an unreadable models folder (scan or config check) raises
+  `folder_invalid`; an unreadable subfolder is left out. Tested with
+  `chmod 000`. G2 should still pick a privacy-protected folder (Documents or an
+  external volume), since a child process reads it.
+- **F8 fixed:** left-out files are grouped by reason, in all five locales.
+- **F9 fixed:** a backslash is allowed in a relative name (it is only shown), a
+  drive-letter path is refused, and the limit is 4,096 characters.
+- **F10 fixed:** ports above 65535 are refused; the checks name
+  `tests/test_desktop_runtime_packaging.py`.
+
+#### Code Review #2 Findings and Revisions
+
+Repair round 1 on tree `febb71e60`: both blockers fixed, no new blocker
+(result: pass). The reviewer reran the Python tests (84), the full desktop suite
+(713 passed, 14 skipped), the web audio.cpp tests, desktop and web `tsc`,
+`i18n:check`, and the voice script under standalone Python 3.12.13 and 3.15.
+
+- **P7-R2-F1 (optional, revised):** when Animama could not read its own voices
+  (runtime manifest or catalog), the voice section said "could not make the
+  config". It now says it could not read its Pocket voices; tested.
+- **P7-R2-F2 (optional, declined):** a top-level POSIX name starting with a
+  drive-like `a:` fails the scan in the renderer's check, the same negligible
+  class as the backslash case it replaced.
+
 ## Final integration review
 
 After Phase 6:
@@ -2021,6 +2178,7 @@ and match their pinned digests, so nothing was downloaded.
 | Hosted unchanged | Hosted capability and voice tests | Phases 2–4 |
 | Runtime inventory, notices and size unchanged | Staging audit | Final review |
 | Guidance and docs | Review | Phase 6 |
+| D22: config made from a picked folder; voices copied with checks | Module, CLI, IPC and settings tests; G2 | Phase 7; G2 |
 
 **G2 (owner, the M5):** a desktop build from this branch with an audio.cpp
 server running:
@@ -2030,7 +2188,10 @@ server running:
 - stop the server mid-reply;
 - an audio.cpp model with a built-in voice and a clone, and the tone on
   Qwen3-TTS 1.7B CustomVoice;
-- the language notice.
+- the language notice;
+- **Make a config** (Phase 7): from the G2 models folder, then start the
+  server with the shown command and connect. The earlier G2 server in
+  `.animama-drafts/audiocpp-g2` stays as it is.
 
 **G3 (owner, Windows PC from source):** run audio.cpp's Windows build as the
 server, set it in Animama, speak Pocket and one other model, and record

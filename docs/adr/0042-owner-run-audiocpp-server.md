@@ -9,6 +9,7 @@
   [execution plan](../plans/audiocpp-tts/audiocpp-tts-execplan.md) in
   [issue #962](https://github.com/raymond-van/animama/issues/962))
 - Decision basis: D20 and D21, and plan decisions P19 and P21.
+- Amended: 2026-12-05 with D22 (decision 5) and plan decisions P24 and P25.
 
 ## Context
 
@@ -57,11 +58,27 @@ final desktop release.
 4. **Pocket TTS keeps its browser engine.** When the server has a Pocket model,
    the Pocket choice speaks through it, and any reply the server cannot finish
    is spoken by the browser engine instead.
+5. **The desktop app can write the server's config, into a folder the owner
+   picks** (D22). App Settings → Voice → audio.cpp → **Make a config** opens
+   the system's folder picker. Animama matches the folder's `.gguf` files to
+   its family table, writes `animama-tts.json` with loopback-only settings
+   (`127.0.0.1`, a free port other than 8080, never `--cors-origins`,
+   `--ui-management` or another host), and can copy Animama's Pocket voices
+   into `embeddings/` beside a Pocket model, verifying each file's pinned size
+   and SHA-256. It writes nothing else there and replaces an existing config or
+   a different voice file only after the owner agrees. The folder's path stays
+   in the desktop main process, which hands it to a frozen-runtime command
+   (P24); the renderer gets only what the owner sees (file names, the config's
+   path in the start command, the port), and the backend and logs never get it
+   (P25). The owner still starts the server. Self-hosted installations use the
+   guide and the voice command.
 
 ## Consequences
 
 - The owner installs, runs and updates audio.cpp, and adds its models, by
   following the [guide](../backend/operations/local-models.md#run-an-audiocpp-server).
+  On the desktop app Animama writes the config for the models it recognizes;
+  other models need the hand-written config.
   The macOS release is not notarized, so its first run needs the owner's
   approval.
 - Requiring a token needs a source build with the server frontends; Animama

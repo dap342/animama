@@ -4,6 +4,7 @@ import "./main-process/security/debugging-guard.js";
 import {
   app,
   BrowserWindow,
+  dialog,
   nativeImage,
   safeStorage,
   session,
@@ -58,6 +59,7 @@ import {
   reloadRecoveryWindow,
 } from "./main-process/runtime/recovery.js";
 import { RuntimeSupervisor } from "./main-process/runtime/supervisor.js";
+import { AudiocppSetup } from "./main-process/audiocpp/setup.js";
 import { awaitDurableEncryptionKey } from "./main-process/runtime/vault.js";
 import {
   closeProductSession,
@@ -429,6 +431,28 @@ else {
   }
 
   const loginItem = new LoginItem(app);
+  // Make an audio.cpp config (D22): the picker runs here and the folder stays
+  // in main; the embedded runtime's command does the scanning and writing.
+  const audiocppSetup = new AudiocppSetup({
+    platform: process.platform,
+    pickFolder: async () => {
+      const options = {
+        title: shellLocale.strings.text("dialogs.audiocppModels.title"),
+        buttonLabel: shellLocale.strings.text("dialogs.audiocppModels.button"),
+        properties: ["openDirectory", "dontAddToRecent"] as Array<
+          "openDirectory" | "dontAddToRecent"
+        >,
+      };
+      const result = mainWindow
+        ? await dialog.showOpenDialog(mainWindow, options)
+        : await dialog.showOpenDialog(options);
+      return result.canceled ? null : (result.filePaths[0] ?? null);
+    },
+    run: (operation, folder, options) => {
+      if (!supervisor) throw new RuntimeError("embedded_runtime_unavailable");
+      return supervisor.runAudiocppSetup(operation, folder, options);
+    },
+  });
   installRuntimeIpc(callers, {
     status: () => currentStatus,
     retry: async () => {
@@ -479,6 +503,16 @@ else {
     loginItem: () => loginItem.status(),
     setLoginItem: (enabled) => loginItem.setEnabled(enabled),
     takeMenuCommand: () => menuCommands.take(),
+    audiocppSetup: {
+      status: () =>
+        supervisor ? audiocppSetup.status() : { available: false },
+      chooseFolder: () => {
+        if (!supervisor) throw new RuntimeError("embedded_runtime_unavailable");
+        return audiocppSetup.chooseFolder();
+      },
+      writeConfig: (request) => audiocppSetup.writeConfig(request),
+      installVoices: (request) => audiocppSetup.installVoices(request),
+    },
   });
 
   /**

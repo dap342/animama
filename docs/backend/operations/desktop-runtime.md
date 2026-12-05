@@ -156,6 +156,7 @@ The packaged `animama-runtime` command parser is in `animama/runtime/cli.py`:
 | `content audit`                        | Resolve the actual starter closure at `ANIMAMA_DESKTOP_INCLUDED_ROOT`.                                                 |
 | `worker avatar-cleanup`                | Owned upload cleanup process.                                                                                          |
 | `parse-upload`                         | Started by FastAPI for each uploaded file: reads it from standard input within the parse limits and answers on standard output. Not for manual use. |
+| `audiocpp-setup scan\|write\|voices`     | Started by the desktop main process for App Settings → Voice → audio.cpp → Make a config: reads the models folder the owner picked, writes `animama-tts.json` and copies Pocket voices there; prints JSON, and only a code on failure. |
 
 These operations are not a recipe for connecting a second process to live
 desktop data. Use the supervisor and documented stage/audit commands. Keep

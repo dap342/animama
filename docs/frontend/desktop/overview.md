@@ -139,8 +139,8 @@ Renderer access to Electron goes through `window.animamaDesktop`, exposed by the
 sandboxed preload at `desktop/src/preload.cts`.
 
 API version 2 identifies the platform and window role and groups runtime,
-credential, feature-pack, update, login item, menu, fullscreen, title bar, PiP,
-Quick Chat, shortcut and locale methods.
+credential, feature-pack, update, login item, menu, audio.cpp setup,
+fullscreen, title bar, PiP, Quick Chat, shortcut and locale methods.
 See `desktop/src/preload.cts` for the complete surface.
 
 The preload source uses `.cts` and is bundled to `dist/preload.cjs` after
@@ -159,6 +159,12 @@ versions, hashes, or commands. Progress subscriptions return cleanup functions;
 destroyed windows stop receiving events. Update controls also require the main
 window and accept zero arguments; recovery can open only the fixed backup folder.
 The login item accepts only a boolean from the main window.
+audio.cpp setup (`desktop/src/main-process/audiocpp/setup.ts`, ADR 0042
+decision 5) also admits only the main window: main shows the system's folder
+picker and keeps the chosen folder, then runs the embedded runtime's
+`audiocpp-setup` command on it. Requests carry only a backend name and a
+replace flag, never a path; replies carry file names relative to the folder,
+the port and the start commands.
 
 The application menu adds two items of its own to Electron's defaults
 (`application-menu.ts`): **Check for Updates…**, under About on macOS and in

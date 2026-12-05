@@ -106,5 +106,11 @@
   "windows": {
     "pip": "Anima PiP",
     "quickChat": "Anima Quick Chat"
+  },
+  "dialogs": {
+    "audiocppModels": {
+      "title": "Choose your audio.cpp models folder",
+      "button": "Use This Folder"
+    }
   }
 }

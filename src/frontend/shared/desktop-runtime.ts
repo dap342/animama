@@ -165,6 +165,78 @@ export type LoginItemBridge = {
   status(): Promise<LoginItemStatus>;
   setEnabled(enabled: boolean): Promise<LoginItemStatus>;
 };
+/** A ggml backend for the owner's audio.cpp server; it must match their build. */
+export type AudiocppBackend = "metal" | "cpu" | "vulkan" | "cuda";
+export const audiocppBackends: readonly AudiocppBackend[] = [
+  "metal",
+  "cpu",
+  "vulkan",
+  "cuda",
+];
+/** `defaultBackend` is `metal` on macOS; elsewhere the owner chooses. */
+export type AudiocppSetupStatus =
+  | { available: false }
+  | { available: true; defaultBackend: AudiocppBackend | null };
+/** A Pocket voice's state in a server's `embeddings/` folder. */
+export type AudiocppVoiceState =
+  | "installed"
+  | "replaced"
+  | "present"
+  | "missing"
+  | "different"
+  | "failed"
+  | "refused"
+  | "unavailable";
+/** A folder holding a Pocket model, relative to the models folder, with its voices by state or an error code. */
+export type AudiocppPocketPackage = {
+  folder: string;
+  voices: Partial<Record<AudiocppVoiceState, string[]>>;
+  error?: string;
+};
+/** What a config made from the chosen folder would hold. File names are relative to that folder. */
+export type AudiocppFolderScan = {
+  cancelled: false;
+  /** The folder's own name, for display. */
+  folderName: string;
+  config: "absent" | "present" | "refused";
+  models: {
+    id: string;
+    file: string;
+    name: string;
+    variant: string | null;
+  }[];
+  skipped: {
+    file: string;
+    reason: "unknown" | "ambiguous" | "link" | "language";
+  }[];
+  truncated: boolean;
+  pocketPackages: AudiocppPocketPackage[];
+};
+export type AudiocppConfigResult =
+  | { status: "exists" }
+  | {
+      status: "written" | "replaced";
+      port: number;
+      models: string[];
+      /** Start commands to copy: one for the shell, plus PowerShell's on Windows. */
+      commands: { shell: string; powershell?: string };
+    };
+/**
+ * Main-window only (spec #962 D22): make an audio.cpp server config in a
+ * models folder the owner picks with the system's picker. Main keeps the
+ * folder; requests carry only the owner's choices.
+ */
+export type AudiocppSetupBridge = {
+  status(): Promise<AudiocppSetupStatus>;
+  chooseFolder(): Promise<AudiocppFolderScan | { cancelled: true }>;
+  writeConfig(request: {
+    backend: AudiocppBackend;
+    replace: boolean;
+  }): Promise<AudiocppConfigResult>;
+  installVoices(request: {
+    replace: boolean;
+  }): Promise<{ pocketPackages: AudiocppPocketPackage[] }>;
+};
 /** Application-menu items that act in the main window's web app. */
 export type MenuCommand = "check-for-updates" | "import-anima";
 /** Commands chosen from the application menu; main sends them to the main window only. */

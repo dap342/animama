@@ -106,5 +106,11 @@
   "windows": {
     "pip": "Anima 화면 속 화면",
     "quickChat": "Anima 빠른 채팅"
+  },
+  "dialogs": {
+    "audiocppModels": {
+      "title": "audio.cpp 모델 폴더 선택",
+      "button": "이 폴더 사용"
+    }
   }
 }

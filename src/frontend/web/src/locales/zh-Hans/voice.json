@@ -6,6 +6,68 @@
       "transcriptTooLong": "转写文本太长。请控制在 8 KB 以内。",
       "unreadable": "此浏览器无法读取该录音。请使用 WAV、MP3 或 Ogg 文件。"
     },
+    "config": {
+      "title": "创建配置文件",
+      "help": "选择存放 audio.cpp 模型的文件夹。Animama 会在其中为它识别的模型写入 animama-tts.json；服务器仍需你自己启动。",
+      "choose": "创建配置文件…",
+      "modelsIn": "{{folder}} 中的模型",
+      "modelVariant": "{{name}}（{{variant}}）",
+      "noModels": "Animama 无法识别此文件夹中的任何模型。指南介绍了如何手动编写配置文件。",
+      "skipped": {
+        "unknown": "已略过（无法识别）：{{files}}",
+        "ambiguous": "已略过（符合多个模型）：{{files}}",
+        "language": "已略过（名称中没有语言的 Pocket 模型）：{{files}}",
+        "link": "已略过（是链接而不是文件）：{{files}}"
+      },
+      "truncated": "此文件夹中的文件太多，只搜索了其中一部分。",
+      "backend": "后端",
+      "backendHelp": "与你使用的 audio.cpp 版本相匹配。",
+      "backends": {
+        "cpu": "CPU",
+        "vulkan": "Vulkan",
+        "cuda": "CUDA"
+      },
+      "write": "写入配置文件",
+      "exists": "此文件夹中已有 animama-tts.json。",
+      "replace": "替换配置文件…",
+      "replaceTitle": "替换 animama-tts.json？",
+      "replaceDescription": "此文件夹中已有配置文件。Animama 会将其替换为适用于此处所列模型的配置文件。",
+      "replaceConfirm": "替换",
+      "written": "已为端口 {{port}} 写入配置文件。使用以下命令启动服务器：",
+      "powershell": "或在 PowerShell 中：",
+      "commandHelp": "如果 audiocpp_server 不在 PATH 中，请在其所在文件夹中运行 ./audiocpp_server（Windows 上为 .\\audiocpp_server.exe），或使用其完整路径。下方的地址现在指向此服务器；服务器运行后请保存。",
+      "copy": "复制命令",
+      "copied": "已复制命令。",
+      "copyFailed": "无法复制命令。",
+      "voices": {
+        "offer": "Animama 的 PocketTTS 语音放在 Pocket 模型旁的 embeddings/ 中，服务器才能使用它们说话。",
+        "copy": "复制 PocketTTS 语音",
+        "missing_other": "有 {{count}} 个语音尚未在服务器上。",
+        "installed_other": "已复制 {{count}} 个语音。",
+        "present_other": "{{count}} 个语音已存在。",
+        "unavailable_other": "{{count}} 个语音未在 Animama 中下载，仍会在浏览器中说话。",
+        "different": "与 Animama 的不同，已保留原样：{{voices}}",
+        "refused": "不是普通文件，已保留原样：{{voices}}",
+        "failed": "无法复制：{{voices}}",
+        "replaced": "已替换：{{voices}}",
+        "sourcesFailed": "Animama 无法读取自己的 PocketTTS 语音，因此没有复制任何语音。",
+        "replace": "替换不同的文件…",
+        "replaceTitle": "替换不同的语音文件？",
+        "replaceDescription": "embeddings/ 中的这些文件与 Animama 的不同：{{voices}}。Animama 会将它们替换为自己的文件。"
+      },
+      "errors": {
+        "folder_invalid": "无法打开该文件夹。",
+        "no_models": "Animama 无法识别此文件夹中的任何模型。",
+        "config_refused": "此文件夹中的 animama-tts.json 不是普通文件，因此 Animama 保留了原样。",
+        "config_write_failed": "无法在此文件夹中写入 animama-tts.json。",
+        "no_free_port": "找不到可供服务器使用的空闲端口。",
+        "no_pocket_model": "此文件夹中没有 Pocket 模型。",
+        "embeddings_refused": "Pocket 模型旁的 embeddings 文件夹不是普通文件夹，因此 Animama 保留了原样。",
+        "embeddings_write_failed": "无法写入 embeddings 文件夹。",
+        "audiocpp_folder_not_chosen": "请先选择模型文件夹。",
+        "generic": "无法创建配置文件。"
+      }
+    },
     "models": {
       "choosePerAnima": "请在每个 Anima 的“语音”部分为其选择模型和语音。",
       "empty": "该服务器没有文字转语音模型。请在其配置中添加一个。",

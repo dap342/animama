@@ -444,6 +444,80 @@ describe("privileged runtime IPC", () => {
     expect(setLoginItem).toHaveBeenCalledOnce();
   });
 
+  it("makes an audio.cpp config only from the main window, with the owner's choices and never a path", async () => {
+    await expect(invoke("audiocpp-setup:status", main.event)).resolves.toEqual({
+      available: false,
+    });
+    await expect(
+      invoke("audiocpp-setup:choose-folder", main.event),
+    ).rejects.toThrow("feature_unavailable");
+    const setup = {
+      status: vi.fn(
+        () => ({ available: true, defaultBackend: "metal" }) as const,
+      ),
+      chooseFolder: vi.fn(async () => ({ cancelled: true }) as const),
+      writeConfig: vi.fn(async () => ({ status: "exists" }) as const),
+      installVoices: vi.fn(async () => ({ pocketPackages: [] })),
+    };
+    operations.audiocppSetup = setup;
+
+    await expect(invoke("audiocpp-setup:status", main.event)).resolves.toEqual({
+      available: true,
+      defaultBackend: "metal",
+    });
+    await expect(
+      invoke("audiocpp-setup:choose-folder", main.event),
+    ).resolves.toEqual({ cancelled: true });
+    await expect(
+      invoke("audiocpp-setup:write-config", main.event, {
+        backend: "metal",
+        replace: false,
+      }),
+    ).resolves.toEqual({ status: "exists" });
+    expect(setup.writeConfig).toHaveBeenCalledWith({
+      backend: "metal",
+      replace: false,
+    });
+    await expect(
+      invoke("audiocpp-setup:install-voices", main.event, { replace: true }),
+    ).resolves.toEqual({ pocketPackages: [] });
+    expect(setup.installVoices).toHaveBeenCalledWith({ replace: true });
+
+    // The folder comes only from main's picker: no request can name one.
+    await expect(
+      invoke("audiocpp-setup:choose-folder", main.event, "/tmp/models"),
+    ).rejects.toThrow("ipc_arguments_invalid");
+    for (const invalid of [
+      "/tmp/models",
+      { backend: "metal", replace: false, folder: "/tmp/models" },
+      { backend: "opencl", replace: false },
+      { backend: "metal", replace: "yes" },
+    ])
+      await expect(
+        invoke("audiocpp-setup:write-config", main.event, invalid),
+      ).rejects.toThrow("ipc_arguments_invalid");
+    for (const invalid of [true, { replace: true, folder: "/tmp" }, {}])
+      await expect(
+        invoke("audiocpp-setup:install-voices", main.event, invalid),
+      ).rejects.toThrow("ipc_arguments_invalid");
+    expect(setup.writeConfig).toHaveBeenCalledOnce();
+    expect(setup.installVoices).toHaveBeenCalledOnce();
+
+    const companion = caller(4, "http://127.0.0.1:41234/desktop/pip/a");
+    for (const event of [recovery.event, companion.event]) {
+      await expect(
+        invoke("audiocpp-setup:choose-folder", event),
+      ).rejects.toThrow("ipc_caller_rejected");
+      await expect(
+        invoke("audiocpp-setup:write-config", event, {
+          backend: "metal",
+          replace: true,
+        }),
+      ).rejects.toThrow("ipc_caller_rejected");
+    }
+    expect(setup.chooseFolder).toHaveBeenCalledOnce();
+  });
+
   it("hands a menu command only to the main window's app, once", async () => {
     await expect(invoke("menu:take", main.event)).resolves.toBeNull();
     const takeMenuCommand = vi

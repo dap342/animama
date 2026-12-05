@@ -143,8 +143,9 @@ speak PocketTTS through it, which spares the browser from running Pocket, and
 offers the **audio.cpp** voice for its other models (App Settings → Voice; each
 Anima chooses a model and voice in its Voice section). Animama never starts,
 builds or downloads audio.cpp or its models
-([ADR 0042](../../adr/0042-owner-run-audiocpp-server.md)). It is tested with
-audio.cpp v0.9.6 on an M5 Mac; other Macs, Windows and Linux are unverified.
+([ADR 0042](../../adr/0042-owner-run-audiocpp-server.md)); on the desktop app it
+can write the server's config for you. It is tested with audio.cpp v0.9.6 on an
+M5 Mac; other Macs, Windows and Linux are unverified.
 
 The stock server has no access control: any program or web page on this
 computer can use it while it runs. Keep it on `127.0.0.1`, and
@@ -175,7 +176,33 @@ audio.cpp's [model manager guide](https://github.com/0xShug0/audio.cpp/blob/main
 lists the other packages. Animama shows each model's languages, licence and,
 for models it has measured, its memory use.
 
-### Configure and start the server
+### Make the config in the desktop app
+
+1. Keep the models in one folder, as the model manager does.
+2. In App Settings → Voice → audio.cpp, choose **Make a config…** and pick that
+   folder in the system's picker.
+3. Animama lists the models it recognizes from its family table, and the files
+   it leaves out. Off macOS, choose the backend your build has (CPU, Vulkan or
+   CUDA). **Write config** writes `animama-tts.json` into the folder: host
+   `127.0.0.1`, a free port other than 8080, lazy loading, at most two loaded
+   models, streaming where the model streams, and paths relative to the config.
+   It asks before replacing an existing `animama-tts.json`.
+4. With a Pocket model in the folder, **Copy Pocket voices** puts Animama's
+   voices into `embeddings/` beside it ([below](#pocket-voices-on-the-server)),
+   and asks before replacing a voice file that differs.
+5. Copy the start command it shows: `audiocpp_server --config <path> --no-ui`,
+   or in PowerShell `& .\audiocpp_server.exe --config '<path>' --no-ui`. If
+   `audiocpp_server` is not on your `PATH` (only Homebrew puts it there), run
+   `./audiocpp_server` from its folder instead, or give its full path.
+6. The address field now holds `http://127.0.0.1:<port>`; save it once the
+   server runs.
+
+Animama writes nothing else in that folder and never starts the server. A
+server that [requires a token](#require-a-token) takes it from its environment,
+so the same config serves. Write the config by hand for models Animama does not
+recognize, or on self-hosted web.
+
+### Write the config by hand
 
 Save a config such as `animama-tts.json` beside the `models` folder. Model paths
 are relative to the config file; `id` is the name Animama shows and sends.
@@ -233,8 +260,11 @@ models.
 ### Pocket voices on the server
 
 Animama asks the server for a Pocket voice by name, and audio.cpp reads it from
-the `embeddings` folder beside the Pocket `.gguf`. The English package ships
-only `alba`, so install Animama's voices there from an Animama checkout:
+the `embeddings` folder beside the Pocket `.gguf`; the server takes no finished
+voice inline. The English package ships only `alba`. On the desktop app,
+**Copy Pocket voices** under [Make a config](#make-the-config-in-the-desktop-app)
+installs Animama's voices there. Otherwise install them from an Animama
+checkout:
 
 ```bash
 python3 scripts/models/browser_speech.py acquire

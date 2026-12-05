@@ -179,7 +179,10 @@ Exclude:
     token, which needs a build with server frontends, since upstream releases
     and the documented Docker images do not include it;
   - adding models with audio.cpp's own tools and restarting the server;
-  - installing Animama's Pocket voices on the server with a provided command.
+  - installing Animama's Pocket voices on the server with a provided command;
+  - on the desktop app, making the config and installing the Pocket voices
+    from App Settings (D22), with the hand-written config and the command as
+    the fallback.
 
 ## Constraints
 
@@ -288,6 +291,17 @@ Agreed (owner):
 - **D21 (2026-11-28, with D20):** an optional access token for the owner's
   server, sent as a bearer token, for servers protected with audio.cpp's
   `bearer_auth` module.
+- **D22 (2026-12-05):** on the desktop app, Animama can make the server's
+  config. The owner picks their audio.cpp models folder with the system's
+  folder picker; Animama matches its `.gguf` files to the family table, writes
+  `animama-tts.json` there with loopback-only settings, and can copy
+  Animama's Pocket voices into `embeddings/` beside a Pocket model. It writes
+  nothing else in that folder, and replaces an existing config or a different
+  voice file only after asking. It still never starts, builds or downloads
+  audio.cpp or its models (D20). Self-hosted installations keep the guide and
+  the voice command. audio.cpp cannot take a finished Pocket voice inline (only
+  a preset in `embeddings/`, a host path, or clone audio), so the copy stays
+  necessary.
 
 Open, to settle in planning or a bounded research task:
 

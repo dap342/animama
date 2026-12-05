@@ -106,5 +106,11 @@
   "windows": {
     "pip": "Anima ピクチャーインピクチャー",
     "quickChat": "Anima クイックチャット"
+  },
+  "dialogs": {
+    "audiocppModels": {
+      "title": "audio.cpp のモデルフォルダを選択",
+      "button": "このフォルダを使用"
+    }
   }
 }

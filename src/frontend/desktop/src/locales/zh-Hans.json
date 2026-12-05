@@ -106,5 +106,11 @@
   "windows": {
     "pip": "Anima 画中画",
     "quickChat": "Anima 快速聊天"
+  },
+  "dialogs": {
+    "audiocppModels": {
+      "title": "选择 audio.cpp 模型文件夹",
+      "button": "使用此文件夹"
+    }
   }
 }
