@@ -972,6 +972,16 @@ export const zCrisisResourceRegion = z.object({
 });
 
 /**
+ * CustomTtsCapability
+ *
+ * Custom voice-server voices a composition offers; absent where the operator did not configure one.
+ */
+export const zCustomTtsCapability = z.object({
+    default_voice: z.string(),
+    voices: z.array(z.string())
+});
+
+/**
  * EnsureAnimaStartersRequest
  */
 export const zEnsureAnimaStartersRequest = z.object({
@@ -1848,7 +1858,8 @@ export const zPyAnimaTtsRunOptions = z.object({
             'browser',
             'pocket_tts',
             'elevenlabs',
-            'gemini'
+            'gemini',
+            'custom_tts'
         ]),
         z.null()
     ])),
@@ -7324,6 +7335,10 @@ export const zRuntimeCapabilities = z.object({
     chatgpt_plan: z.optional(z.boolean()).default(false),
     companion_safety: zCompanionSafetyCapability,
     content_generation: z.optional(z.boolean()).default(false),
+    custom_tts: z.optional(z.union([
+        zCustomTtsCapability,
+        z.null()
+    ])),
     gemini_tts: z.optional(z.union([
         zGeminiTtsCapability,
         z.null()

@@ -64,6 +64,7 @@ from animama.product_http.ports import (
 from animama.server.chatgpt_plan import chatgpt_plan_session_for
 from animama.server.companion_safety import runtime_crisis_resources
 from animama.server.config import Settings
+from animama.server.custom_tts_service import LocalCustomTtsSpeech
 from animama.server.deps import get_async_session_factory
 from animama.server.elevenlabs_service import LocalSpeech
 from animama.server.embedding_refresh import (
@@ -176,6 +177,12 @@ class LocalChatTurnServices:
     def gemini_speech(self) -> LocalGeminiSpeech:
         # The key and the concurrency limit stay process-wide in gemini_tts_service.
         return LocalGeminiSpeech()
+
+    @property
+    def custom_speech(self) -> LocalCustomTtsSpeech:
+        # The server configuration stays in custom_tts_service; an unconfigured
+        # server refuses its own preparation.
+        return LocalCustomTtsSpeech(runtime_settings_for(self._app))
 
     @property
     def server_speech_text(self) -> None:

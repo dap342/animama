@@ -250,7 +250,7 @@ VoiceResolver = Callable[[], Awaitable[PyElevenLabsVoice]]
 
 
 class FinalizedSpeech(Protocol):
-    """One reply segment prepared for finalized speech (Gemini)."""
+    """One reply segment prepared for finalized speech (a finalized provider)."""
 
     @property
     def voice_id(self) -> str: ...
@@ -265,8 +265,10 @@ class FinalizedSpeech(Protocol):
 class FinalizedSpeechPort(Protocol):
     """Finalized speech for a chat reply: each segment prepared, then streamed as PCM payloads.
 
-    A composition may offer it for Gemini through ``ChatTurnServices.gemini_speech``;
-    ElevenLabs speaks in realtime instead.
+    A composition may offer it for a finalized provider (Gemini through
+    ``ChatTurnServices.gemini_speech``, the operator's custom voice server
+    through ``ChatTurnServices.custom_speech``); ElevenLabs speaks in
+    realtime instead.
     """
 
     async def prepare_finalized(
@@ -491,6 +493,16 @@ class ChatTurnServices(Protocol):
 
         Read only when a turn asks for Gemini voice. The turn resolves the Anima's
         prebuilt voice itself and passes it as ``voice_id``.
+        """
+        ...
+
+    @property
+    def custom_speech(self) -> FinalizedSpeechPort | None:
+        """Custom voice-server speech for the reply, or ``None`` where the composition does not offer it.
+
+        Read only when a turn asks for the custom voice server. The turn
+        resolves the Anima's stored voice name itself and passes it as
+        ``voice_id``; the service validates it against the configured list.
         """
         ...
 

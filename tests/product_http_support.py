@@ -324,7 +324,7 @@ class RecordingChatGuard:
 
 @dataclass
 class FakeChatTurnServices:
-    """A turn's collaborators on the doubles: model clients, speech, any Gemini speech and
+    """A turn's collaborators on the doubles: model clients, speech, any finalized speech and
     server speech sink; no search or embeddings.
 
     Without ``utility_registries``, every utility purpose uses ``model_clients``.
@@ -333,6 +333,7 @@ class FakeChatTurnServices:
     model_clients: ModelClientRegistry | None
     speech: FakeSpeech
     gemini_speech: FinalizedSpeechPort | None = None
+    custom_speech: FinalizedSpeechPort | None = None
     server_speech_text: RecordingServerSpeechText | None = None
     utility_registries: dict[str, ModelClientRegistry] | None = None
 
@@ -360,8 +361,9 @@ class DoubleCollaborators:
     model_catalog_policy: ModelCatalogPolicy
     model_role_defaults: ModelRoleDefaults
     speech: FakeSpeech
-    # The composition's Gemini voice, or ``None`` where it offers none.
+    # The composition's finalized voices, or ``None`` where it offers none.
     gemini_speech: FakeGeminiSpeech | None
+    custom_speech: FinalizedSpeechPort | None
     chat_policy: ChatTurnPolicy
     chat_guard: RecordingChatGuard
     model_clients: ModelClientRegistry | None
@@ -445,6 +447,7 @@ class DoubleCollaborators:
             model_clients=self.model_clients,
             speech=self.speech,
             gemini_speech=self.gemini_speech,
+            custom_speech=self.custom_speech,
             server_speech_text=self.server_speech_text,
             utility_registries=self.utility_registries,
         )
@@ -488,6 +491,7 @@ class DeferredCommitPorts(DoubleCollaborators):
     model_role_defaults: ModelRoleDefaults = field(default_factory=lambda: TEST_ROLE_DEFAULTS)
     speech: FakeSpeech = field(default_factory=FakeSpeech)
     gemini_speech: FakeGeminiSpeech | None = None
+    custom_speech: FinalizedSpeechPort | None = None
     chat_policy: ChatTurnPolicy = field(default_factory=lambda: TEST_CHAT_POLICY)
     chat_guard: RecordingChatGuard = field(default_factory=RecordingChatGuard)
     model_clients: ModelClientRegistry | None = None
@@ -583,6 +587,7 @@ class SessionPorts(DoubleCollaborators):
     model_role_defaults: ModelRoleDefaults = field(default_factory=lambda: TEST_ROLE_DEFAULTS)
     speech: FakeSpeech = field(default_factory=FakeSpeech)
     gemini_speech: FakeGeminiSpeech | None = None
+    custom_speech: FinalizedSpeechPort | None = None
     chat_policy: ChatTurnPolicy = field(default_factory=lambda: TEST_CHAT_POLICY)
     chat_guard: RecordingChatGuard = field(default_factory=RecordingChatGuard)
     model_clients: ModelClientRegistry | None = None

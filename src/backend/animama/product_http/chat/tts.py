@@ -1,18 +1,19 @@
-"""Speech for a chat reply: an ElevenLabs realtime session, or Gemini audio pushed in the stream.
+"""Speech for a chat reply: an ElevenLabs realtime session, or finalized audio pushed in the stream.
 
 ElevenLabs speaks with Eleven v4 Turbo through a realtime session the browser
-opens. Gemini's finalized audio comes through the composition's optional Gemini
-speech port. The composition's ports make every provider call. This module
-decides when speech starts, batches the reply's prepared speech segments for
-Gemini and resolves the Anima's voice from the owner's settings (an Anima the
-caller does not own, including an unowned one, is not found).
+opens. Finalized audio — Gemini's models, or the operator's custom voice
+server — comes through the composition's optional speech ports. The
+composition's ports make every provider call. This module decides when
+speech starts, batches the reply's prepared speech segments for a finalized
+provider and resolves the Anima's voice from the owner's settings (an Anima
+the caller does not own, including an unowned one, is not found).
 """
 
 from __future__ import annotations
 
 import asyncio
 import base64
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass, field
 from typing import Any
@@ -24,6 +25,11 @@ from animama.app.chat.options import (
     DirectChatFinalizedTtsChunking,
     DirectChatOptions,
     DirectChatTtsOptions,
+)
+from animama.app.contracts.custom_tts import (
+    CUSTOM_TTS_MODEL_ID,
+    CUSTOM_TTS_NOT_CONFIGURED_CODE,
+    CUSTOM_TTS_NOT_CONFIGURED_MESSAGE,
 )
 from animama.app.contracts.elevenlabs import (
     PyElevenLabsAnimaVoiceProfileInput,
@@ -65,15 +71,8 @@ FINALIZED_TTS_PARAGRAPH_MAX_VISIBLE_CHARS = 600
 FINALIZED_TTS_PARAGRAPH_LEADING_PAUSE_SEC = 0.4
 FINALIZED_TTS_PCM_SAMPLE_RATE = 24000
 
-# Gemini is the only finalized provider; its errors name at most an HTTP status,
-# never request text, so the browser sees these messages instead.
-_FINALIZED_PROVIDER = "gemini"
-# Voices the server itself speaks: ElevenLabs realtime and Gemini finalized audio.
-_SERVER_SPOKEN_PROVIDERS = frozenset({"elevenlabs", _FINALIZED_PROVIDER})
-_FINALIZED_LABEL = "Gemini TTS"
-_FINALIZED_SETUP_FAILED_CODE = "gemini_tts_stream_setup_failed"
-_FINALIZED_STREAM_FAILED_CODE = "gemini_tts_stream_failed"
-_FINALIZED_REFUSAL_MESSAGES = {GEMINI_TTS_MISSING_CREDENTIAL_CODE: GEMINI_TTS_MISSING_CREDENTIAL_MESSAGE}
+# Voices the server itself speaks: ElevenLabs realtime plus the finalized providers.
+_SERVER_SPOKEN_PROVIDERS = frozenset({"elevenlabs", "gemini", "custom_tts"})
 
 
 def resolve_realtime_voice_from_preferences(preferences: dict[str, Any] | None) -> PyElevenLabsVoice:
@@ -140,6 +139,23 @@ async def anima_gemini_voice(repositories: ProductRepositories, *, user_id: str,
     return gemini_voice_or_default(gemini.get("voice") if isinstance(gemini, dict) else None)
 
 
+async def anima_custom_voice(repositories: ProductRepositories, *, user_id: str, anima_id: str) -> str:
+    """The owned Anima's stored custom voice-server voice name; any other Anima is not found.
+
+    The name is passed to the speech port as given; its service validates the
+    value against the configured voice list, which only the server layer knows.
+    """
+
+    if not await repositories.animas.is_owned_by_user(user_id=user_id, anima_id=anima_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Anima not found")
+    anima_settings = await repositories.anima_settings.get(user_id=user_id, anima_id=anima_id)
+    preferences = anima_settings.preferences if anima_settings is not None else {}
+    speech = preferences.get("speech") if isinstance(preferences, dict) else None
+    custom = speech.get("custom_tts") if isinstance(speech, dict) else None
+    voice = custom.get("voice") if isinstance(custom, dict) else None
+    return voice if isinstance(voice, str) else ""
+
+
 def gemini_finalized_tts_model_id(chat_options: DirectChatOptions) -> str:
     """The requested Gemini TTS model, or the default."""
 
@@ -152,6 +168,77 @@ def gemini_finalized_tts_requested(chat_options: DirectChatOptions) -> bool:
 
     tts_options = chat_options.tts
     return tts_options is not None and tts_options.enabled is True and tts_options.provider == "gemini"
+
+
+def custom_finalized_tts_requested(chat_options: DirectChatOptions) -> bool:
+    """Whether the reply asks for the custom voice server, so the turn reads its custom speech port."""
+
+    tts_options = chat_options.tts
+    return tts_options is not None and tts_options.enabled is True and tts_options.provider == "custom_tts"
+
+
+FinalizedVoiceResolver = Callable[[ProductRepositories, str, str], Awaitable[str]]
+"""Resolves the Anima's voice for a finalized provider: ``(repositories, user_id, anima_id)``."""
+
+
+@dataclass(frozen=True, slots=True)
+class FinalizedTtsProviderSpec:
+    """One finalized voice provider's names, speech policy and port for a run.
+
+    The finalized pipeline is shared; every provider difference lives here:
+    its frames' provider name, its error codes and refusal texts, its
+    speech-tag policy, its model id for frames and preparation, and how the
+    Anima's voice is resolved.
+    """
+
+    provider: str
+    label: str
+    setup_failed_code: str
+    stream_failed_code: str
+    refusal_messages: Mapping[str, str]
+    """Provider refusal codes the browser may be told how to fix, mapped to safe texts."""
+    speech_text: ProviderSpeechText
+    speech: FinalizedSpeechPort
+    model_id: str
+    resolve_voice: FinalizedVoiceResolver
+
+
+async def _resolve_gemini_voice(repositories: ProductRepositories, user_id: str, anima_id: str) -> str:
+    return await anima_gemini_voice(repositories, user_id=user_id, anima_id=anima_id)
+
+
+async def _resolve_custom_voice(repositories: ProductRepositories, user_id: str, anima_id: str) -> str:
+    return await anima_custom_voice(repositories, user_id=user_id, anima_id=anima_id)
+
+
+def _gemini_finalized_spec(chat_options: DirectChatOptions, speech: FinalizedSpeechPort) -> FinalizedTtsProviderSpec:
+    return FinalizedTtsProviderSpec(
+        provider="gemini",
+        label="Gemini TTS",
+        setup_failed_code="gemini_tts_stream_setup_failed",
+        stream_failed_code="gemini_tts_stream_failed",
+        refusal_messages={GEMINI_TTS_MISSING_CREDENTIAL_CODE: GEMINI_TTS_MISSING_CREDENTIAL_MESSAGE},
+        # Gemini performs its own spelling of the reply's audio tags (#479).
+        speech_text=ProviderSpeechText("gemini"),
+        speech=speech,
+        model_id=gemini_finalized_tts_model_id(chat_options),
+        resolve_voice=_resolve_gemini_voice,
+    )
+
+
+def _custom_finalized_spec(speech: FinalizedSpeechPort) -> FinalizedTtsProviderSpec:
+    return FinalizedTtsProviderSpec(
+        provider="custom_tts",
+        label="Custom voice TTS",
+        setup_failed_code="custom_tts_stream_setup_failed",
+        stream_failed_code="custom_tts_stream_failed",
+        refusal_messages={CUSTOM_TTS_NOT_CONFIGURED_CODE: CUSTOM_TTS_NOT_CONFIGURED_MESSAGE},
+        # A plain-text speech model reads tags as words, so they are dropped.
+        speech_text=ProviderSpeechText("custom_tts"),
+        speech=speech,
+        model_id=CUSTOM_TTS_MODEL_ID,
+        resolve_voice=_resolve_custom_voice,
+    )
 
 
 def elevenlabs_tts_options(chat_options: DirectChatOptions) -> DirectChatTtsOptions | None:
@@ -292,7 +379,7 @@ class TtsSessionBootstrap:
 
 @dataclass(frozen=True, slots=True)
 class FinalizedTtsSegmentBatch:
-    """Speech segments sent to Gemini as one request, with the text it speaks: as written, its audio tags prepared."""
+    """Speech segments sent to a finalized provider as one request, with the text it speaks."""
 
     segments: tuple[SsePreparedTtsSpeechSegment, ...]
     text: str
@@ -370,20 +457,21 @@ class FinalizedTtsSegmentBatcher:
 
 @dataclass(slots=True)
 class FinalizedTtsStreamBootstrap:
-    """Starts and drains Gemini audio pushed in the reply's stream for one run.
+    """Starts and drains a finalized provider's audio pushed in the reply's stream for one run.
 
-    ElevenLabs speaks in realtime instead (``TtsSessionBootstrap``), so any other
-    run keeps an inactive bootstrap: no model and no speech port.
+    The provider's spec (``FinalizedTtsProviderSpec``) names its port and its
+    policy. A bootstrap without one — ElevenLabs realtime (``TtsSessionBootstrap``),
+    a client-spoken voice, or a composition without the port — stays inactive:
+    no model and no speech.
     """
 
-    speech: FinalizedSpeechPort | None
+    spec: FinalizedTtsProviderSpec | None
     sessions: TurnSessions
     anima_id: str
     run_id: str
-    model_id: str | None
     finalized_chunking: DirectChatFinalizedTtsChunking = DEFAULT_FINALIZED_TTS_CHUNKING
     language_code: str | None = None
-    """The conversation language every segment is spoken in; ``None`` lets Gemini detect it."""
+    """The conversation language every batch is spoken with; ``None`` lets the provider detect it."""
     task: asyncio.Task[None] | None = None
     completed: bool = False
     resolved_voice_id: str | None = None
@@ -398,29 +486,34 @@ class FinalizedTtsStreamBootstrap:
         anima_id: str,
         run_id: str,
         gemini_speech: FinalizedSpeechPort | None = None,
+        custom_speech: FinalizedSpeechPort | None = None,
     ) -> FinalizedTtsStreamBootstrap:
         tts_options = chat_options.tts
-        if tts_options is None or not gemini_finalized_tts_requested(chat_options) or gemini_speech is None:
-            # No Gemini voice for this reply, or a composition that does not offer it.
+        spec: FinalizedTtsProviderSpec | None = None
+        if tts_options is not None and tts_options.enabled is True:
+            if tts_options.provider == "gemini" and gemini_speech is not None:
+                spec = _gemini_finalized_spec(chat_options, gemini_speech)
+            elif tts_options.provider == "custom_tts" and custom_speech is not None:
+                spec = _custom_finalized_spec(custom_speech)
+        if spec is None or tts_options is None:
+            # No finalized voice for this reply, or a composition that does not offer it.
             return cls(
-                speech=None,
+                spec=None,
                 sessions=sessions,
                 anima_id=anima_id,
                 run_id=run_id,
-                model_id=None,
             )
         return cls(
-            speech=gemini_speech,
+            spec=spec,
             sessions=sessions,
             anima_id=anima_id,
             run_id=run_id,
-            model_id=gemini_finalized_tts_model_id(chat_options),
             finalized_chunking=tts_options.finalized_chunking or DEFAULT_FINALIZED_TTS_CHUNKING,
             language_code=tts_options.language_code,
         )
 
     def start_if_ready(self, state: SseTextState) -> None:
-        if self.model_id is None or self.task is not None or self.completed:
+        if self.spec is None or self.task is not None or self.completed:
             return
         if state.emotional_tone is None:
             return
@@ -429,7 +522,8 @@ class FinalizedTtsStreamBootstrap:
         self._start(state)
 
     async def finish_frames(self, state: SseTextState) -> AsyncIterator[str]:
-        if self.model_id is None:
+        spec = self.spec
+        if spec is None:
             return
         state.tts_speech_segments_closed = True
         if self.task is None and not self.completed:
@@ -437,10 +531,10 @@ class FinalizedTtsStreamBootstrap:
                 self.completed = True
                 yield format_tts_error_event(
                     run_id=self.run_id,
-                    model_id=self.model_id,
+                    model_id=self._model_id,
                     error=self._missing_text_error(),
                     code="missing_tts_text",
-                    provider=_FINALIZED_PROVIDER,
+                    provider=spec.provider,
                 )
                 return
             self._start(state)
@@ -501,11 +595,14 @@ class FinalizedTtsStreamBootstrap:
         emotional_tone: str | None,
         emotional_state: dict[str, int] | None,
     ) -> None:
+        spec = self.spec
+        if spec is None:  # An inactive bootstrap never starts its task.
+            return
         try:
             next_segment_index = 0
             streamed_any = False
-            # Gemini performs its own spelling of the reply's audio tags (#479).
-            batcher = FinalizedTtsSegmentBatcher(self.finalized_chunking, speech_text=ProviderSpeechText("gemini"))
+            # The provider's policy spells or drops the reply's audio tags (#479).
+            batcher = FinalizedTtsSegmentBatcher(self.finalized_chunking, speech_text=spec.speech_text)
             while True:
                 segment = self._segment_at(state, next_segment_index)
                 if segment is None:
@@ -533,7 +630,7 @@ class FinalizedTtsStreamBootstrap:
                                         "model_id": self._model_id,
                                         "output_format": "pcm_24000",
                                     },
-                                    provider=_FINALIZED_PROVIDER,
+                                    provider=spec.provider,
                                 )
                             )
                         else:
@@ -543,7 +640,7 @@ class FinalizedTtsStreamBootstrap:
                                     model_id=self._model_id,
                                     error=self._missing_text_error(),
                                     code="missing_tts_text",
-                                    provider=_FINALIZED_PROVIDER,
+                                    provider=spec.provider,
                                 )
                             )
                         return
@@ -581,8 +678,8 @@ class FinalizedTtsStreamBootstrap:
                     model_id=self._model_id,
                     error=self._error_text(exc, "failed"),
                     # A composition that declines a streamed segment names why.
-                    code=exc.code if isinstance(exc, ProductRefusal) else _FINALIZED_STREAM_FAILED_CODE,
-                    provider=_FINALIZED_PROVIDER,
+                    code=exc.code if isinstance(exc, ProductRefusal) else spec.stream_failed_code,
+                    provider=spec.provider,
                 )
             )
         finally:
@@ -605,6 +702,9 @@ class FinalizedTtsStreamBootstrap:
         return self.finalized_chunking == "paragraph" and streamed_any and batch.starts_new_paragraph
 
     async def _queue_paragraph_leading_pause(self) -> None:
+        spec = self.spec
+        if spec is None:
+            return
         frame = format_tts_audio_event(
             run_id=self.run_id,
             payload={
@@ -615,7 +715,7 @@ class FinalizedTtsStreamBootstrap:
                     sample_rate=FINALIZED_TTS_PCM_SAMPLE_RATE,
                 ),
             },
-            provider=_FINALIZED_PROVIDER,
+            provider=spec.provider,
         )
         if frame is not None:
             await self.queue.put(frame)
@@ -627,20 +727,21 @@ class FinalizedTtsStreamBootstrap:
         emotional_tone: str | None,
         emotional_state: dict[str, int] | None,
     ) -> bool:
-        speech = self.speech
-        if speech is None:  # An inactive bootstrap never starts a batch.
+        spec = self.spec
+        if spec is None:  # An inactive bootstrap never starts a batch.
             return False
+        speech = spec.speech
         try:
             # Later segments reuse the voice the first one resolved.
             if self.resolved_voice_id is None:
-                self.resolved_voice_id = await self._gemini_voice()
+                self.resolved_voice_id = await self._resolve_voice()
             prepared = await speech.prepare_finalized(
                 self.sessions.principal,
                 voice_id=self.resolved_voice_id,
                 anima_id=self.anima_id,
                 run_id=self.run_id,
                 text=batch.text,
-                model_id=self.model_id,
+                model_id=spec.model_id,
                 emotional_tone=emotional_tone,
                 emotional_state=emotional_state,
                 language_code=self.language_code,
@@ -661,8 +762,8 @@ class FinalizedTtsStreamBootstrap:
                     model_id=self._model_id,
                     error=self._error_text(exc, "setup failed"),
                     # A composition that declines this reply's speech names why.
-                    code=exc.code if isinstance(exc, ProductRefusal) else _FINALIZED_SETUP_FAILED_CODE,
-                    provider=_FINALIZED_PROVIDER,
+                    code=exc.code if isinstance(exc, ProductRefusal) else spec.setup_failed_code,
+                    provider=spec.provider,
                 )
             )
             return False
@@ -674,7 +775,7 @@ class FinalizedTtsStreamBootstrap:
             payload_type = payload.get("type")
             if payload_type == "audio":
                 frame = format_tts_audio_event(
-                    run_id=self.run_id, payload=payload, provider=_FINALIZED_PROVIDER, part_text=part_text
+                    run_id=self.run_id, payload=payload, provider=spec.provider, part_text=part_text
                 )
                 if frame is not None:
                     await self.queue.put(frame)
@@ -690,8 +791,8 @@ class FinalizedTtsStreamBootstrap:
                         model_id=prepared.model_id,
                         output_format=prepared.output_format,
                         error=(error if isinstance(error, str) and error else self._failure_text("failed")),
-                        code=code if isinstance(code, str) and code else _FINALIZED_STREAM_FAILED_CODE,
-                        provider=_FINALIZED_PROVIDER,
+                        code=code if isinstance(code, str) and code else spec.stream_failed_code,
+                        provider=spec.provider,
                     )
                 )
                 return False
@@ -699,27 +800,35 @@ class FinalizedTtsStreamBootstrap:
 
     @property
     def _model_id(self) -> str:
-        return self.model_id or DEFAULT_GEMINI_TTS_MODEL_ID
+        spec = self.spec
+        return spec.model_id if spec is not None else DEFAULT_GEMINI_TTS_MODEL_ID
 
-    @staticmethod
-    def _missing_text_error() -> str:
-        return f"{_FINALIZED_LABEL} did not receive prepared speech text for this response."
+    @property
+    def _label(self) -> str:
+        spec = self.spec
+        return spec.label if spec is not None else ""
 
-    @staticmethod
-    def _failure_text(what: str) -> str:
-        return f"{_FINALIZED_LABEL} {what}."
+    def _missing_text_error(self) -> str:
+        return f"{self._label} did not receive prepared speech text for this response."
+
+    def _failure_text(self, what: str) -> str:
+        return f"{self._label} {what}."
 
     def _error_text(self, exc: Exception, what: str) -> str:
         """The browser-facing text for a failed reply's speech; a provider's own error text is never shown."""
 
-        if isinstance(exc, ProductRefusal):
-            return _FINALIZED_REFUSAL_MESSAGES.get(exc.code) or self._failure_text(what)
+        spec = self.spec
+        if isinstance(exc, ProductRefusal) and spec is not None:
+            return spec.refusal_messages.get(exc.code) or self._failure_text(what)
         return self._failure_text(what)
 
-    async def _gemini_voice(self) -> str:
+    async def _resolve_voice(self) -> str:
+        spec = self.spec
+        if spec is None:
+            return ""
         async with self.sessions.read() as session:
-            return await anima_gemini_voice(
-                self.sessions.repositories(session), user_id=self.sessions.principal.id, anima_id=self.anima_id
+            return await spec.resolve_voice(
+                self.sessions.repositories(session), self.sessions.principal.id, self.anima_id
             )
 
     def _mark_completed(self) -> None:
@@ -736,11 +845,14 @@ def _finalized_tts_silence_audio_base64(*, duration_sec: float, sample_rate: int
 
 
 __all__ = [
+    "FinalizedTtsProviderSpec",
     "FinalizedTtsSegmentBatcher",
     "FinalizedTtsStreamBootstrap",
     "TtsSessionBootstrap",
+    "anima_custom_voice",
     "anima_elevenlabs_voice",
     "anima_gemini_voice",
+    "custom_finalized_tts_requested",
     "elevenlabs_tts_options",
     "gemini_finalized_tts_requested",
     "resolve_realtime_voice_from_preferences",

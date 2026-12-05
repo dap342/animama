@@ -14,7 +14,7 @@ class PyAnimaTtsRunOptions(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     enabled: bool | None = None
-    provider: Literal["browser", "pocket_tts", "elevenlabs", "gemini"] | None = None
+    provider: Literal["browser", "pocket_tts", "elevenlabs", "gemini", "custom_tts"] | None = None
     transport: Literal["auto", "direct"] | None = None
     language_code: str | None = Field(default=None, min_length=2, max_length=8)
     model_id: ElevenLabsRealtimeTtsModelId | GeminiTtsModelId | None = None
@@ -29,11 +29,16 @@ class PyAnimaTtsRunOptions(BaseModel):
 
     @model_validator(mode="after")
     def _model_matches_provider(self) -> PyAnimaTtsRunOptions:
-        """A Gemini model needs the Gemini provider, and Gemini takes only its own models."""
+        """A Gemini model needs the Gemini provider, and Gemini takes only its own models.
+
+        The custom voice server has no model choice, so it takes no model id.
+        """
 
         if self.model_id is not None and (self.model_id in SUPPORTED_GEMINI_TTS_MODEL_IDS) != (
             self.provider == "gemini"
         ):
+            raise ValueError("model_id does not belong to the TTS provider")
+        if self.provider == "custom_tts" and self.model_id is not None:
             raise ValueError("model_id does not belong to the TTS provider")
         return self
 

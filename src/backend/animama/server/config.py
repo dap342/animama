@@ -7,7 +7,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from animama.app.model_catalog import RETIRED_BUILTIN_REPLACEMENTS
 from animama.app.safety.config import MAX_REMINDER_HOURS, MIN_REMINDER_HOURS, OperatorSafetyConfig, valid_reminder_hours
@@ -57,6 +57,23 @@ def _env_path(name: str) -> Path | None:
 
 def _paths_overlap(first: Path, second: Path) -> bool:
     return first == second or first in second.parents or second in first.parents
+
+
+def _custom_tts_voice_names(value: object) -> tuple[str, ...]:
+    """A CSV (or sequence) of voice ids, in order, without duplicates or blanks."""
+
+    items = value.split(",") if isinstance(value, str) else value if isinstance(value, list | tuple) else ()
+    names: list[str] = []
+    for item in items:
+        name = str(item).strip()
+        if name and name not in names:
+            names.append(name)
+    return tuple(names)
+
+
+def _env_custom_tts_voices() -> tuple[str, ...]:
+    value = _env_text("ANIMAMA_CUSTOM_TTS_VOICES")
+    return _custom_tts_voice_names(value) if value is not None else ()
 
 
 class Settings(BaseModel):
@@ -176,6 +193,19 @@ class Settings(BaseModel):
     elevenlabs_concurrency_retry_delay_seconds: float = float(
         os.getenv("ELEVENLABS_CONCURRENCY_RETRY_DELAY_SECONDS", "1.5")
     )
+    # The operator's custom voice server (docs/backend/integrations/voice-and-speech.md):
+    # a self-hosted speech endpoint Animama calls with this bearer token. The
+    # token is operator-only and never reaches the browser.
+    custom_tts_url: str | None = Field(default_factory=lambda: _env_text("ANIMAMA_CUSTOM_TTS_URL"))
+    custom_tts_token: str | None = Field(default_factory=lambda: _env_text("ANIMAMA_CUSTOM_TTS_TOKEN"), repr=False)
+    custom_tts_voices: tuple[str, ...] = Field(default_factory=lambda: _env_custom_tts_voices())
+    custom_tts_default_voice: str | None = Field(default_factory=lambda: _env_text("ANIMAMA_CUSTOM_TTS_DEFAULT_VOICE"))
+    custom_tts_timeout_seconds: float = Field(
+        default_factory=lambda: _env_float("ANIMAMA_CUSTOM_TTS_TIMEOUT_SECONDS", 60.0)
+    )
+    custom_tts_max_in_flight: int = Field(
+        default_factory=lambda: int(os.getenv("ANIMAMA_CUSTOM_TTS_MAX_IN_FLIGHT", "2"))
+    )
     # Companion safety (spec R8). The global switch turns the AI notice, crisis
     # detection (including OpenAI Responses moderation) and the crisis card off together; the Companion
     # Guardrails in chat instructions are never configurable.
@@ -250,6 +280,23 @@ class Settings(BaseModel):
             crisis_resource_table(self.crisis_resources_path)
         except CrisisResourceTableError as exc:
             raise ValueError(f"ANIMAMA_CRISIS_RESOURCES_PATH: {exc}") from exc
+        return self
+
+    @field_validator("custom_tts_voices", mode="before")
+    @classmethod
+    def _normalize_custom_tts_voices(cls, value: object) -> tuple[str, ...]:
+        """Accept the voice list as a CSV string or a sequence, like the environment variable."""
+
+        return _custom_tts_voice_names(value)
+
+    @model_validator(mode="after")
+    def validate_custom_tts_limits(self) -> Settings:
+        """Reject custom voice-server limits that would fail every request."""
+
+        if self.custom_tts_timeout_seconds <= 0:
+            raise ValueError("ANIMAMA_CUSTOM_TTS_TIMEOUT_SECONDS must be a positive number of seconds")
+        if self.custom_tts_max_in_flight < 1:
+            raise ValueError("ANIMAMA_CUSTOM_TTS_MAX_IN_FLIGHT must allow at least one request")
         return self
 
     @property

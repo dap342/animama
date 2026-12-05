@@ -189,7 +189,7 @@ def _normalize_tts_options(value: object) -> DirectChatTtsOptions | None:
         normalized["enabled"] = enabled
 
     provider = value.get("provider")
-    if provider in {"browser", "pocket_tts", "elevenlabs", "gemini"}:
+    if provider in {"browser", "pocket_tts", "elevenlabs", "gemini", "custom_tts"}:
         normalized["provider"] = provider
 
     transport = value.get("transport")
@@ -201,10 +201,13 @@ def _normalize_tts_options(value: object) -> DirectChatTtsOptions | None:
         normalized["language_code"] = language_code
 
     model_id = _pick_str(value.get("model_id"))
-    # A model id is kept only for its own provider.
-    provider_models = (
-        SUPPORTED_GEMINI_TTS_MODEL_IDS if provider == "gemini" else SUPPORTED_ELEVENLABS_REALTIME_TTS_MODEL_IDS
-    )
+    # A model id is kept only for its own provider; the custom voice server has none.
+    if provider == "gemini":
+        provider_models: tuple[str, ...] = SUPPORTED_GEMINI_TTS_MODEL_IDS
+    elif provider == "custom_tts":
+        provider_models = ()
+    else:
+        provider_models = SUPPORTED_ELEVENLABS_REALTIME_TTS_MODEL_IDS
     if model_id in provider_models:
         normalized["model_id"] = model_id
 

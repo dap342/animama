@@ -12,6 +12,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from animama.app.contracts.custom_tts import CustomTtsCapability
 from animama.app.contracts.gemini import GeminiTtsCapability
 
 
@@ -118,6 +119,8 @@ class RuntimeCapabilities(BaseModel):
     web_search: WebSearchCapability = Field(default_factory=WebSearchCapability)
     gemini_tts: GeminiTtsCapability | None = None
     """Gemini voice models and prebuilt voices, present only where the composition offers Gemini voice."""
+    custom_tts: CustomTtsCapability | None = None
+    """The operator's custom voice-server voices, present only where the operator configured one."""
     browser_telemetry: BrowserTelemetryCapability | None = None
     """Present only where the composition forwards browser telemetry; absent, the web app exports nothing.
 

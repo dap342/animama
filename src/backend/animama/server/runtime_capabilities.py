@@ -14,6 +14,7 @@ from fastapi import FastAPI, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from animama.adapters.repositories.sqlalchemy.web_search_settings_repo import SQLAlchemyWebSearchSettingsRepository
+from animama.app.contracts.custom_tts import CustomTtsCapability, custom_tts_capability
 from animama.app.contracts.gemini import gemini_tts_capability
 from animama.app.contracts.runtime_capabilities import (
     CompanionSafetyCapability,
@@ -40,6 +41,18 @@ def get_runtime_settings(request: Request) -> Settings:
     """Use the composition's policy, including explicitly supplied test settings."""
 
     return runtime_settings_for(request.app)
+
+
+def _custom_tts_capability(runtime_settings: Settings) -> CustomTtsCapability | None:
+    """The voices of a fully configured custom voice server; anything missing stays unoffered."""
+
+    if not (
+        runtime_settings.custom_tts_url and runtime_settings.custom_tts_token and runtime_settings.custom_tts_voices
+    ):
+        return None
+    return custom_tts_capability(
+        runtime_settings.custom_tts_voices, default_voice=runtime_settings.custom_tts_default_voice
+    )
 
 
 async def local_runtime_capabilities(app: FastAPI, session: AsyncSession) -> RuntimeCapabilities:
@@ -79,6 +92,7 @@ async def local_runtime_capabilities(app: FastAPI, session: AsyncSession) -> Run
         provider_credentials=True,
         web_search=web_search,
         gemini_tts=gemini_tts_capability(),
+        custom_tts=_custom_tts_capability(runtime_settings),
         companion_safety=CompanionSafetyCapability(
             enabled=safety.enabled,
             ai_notice_enabled=safety.effective_ai_notice_enabled,

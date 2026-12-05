@@ -1566,6 +1566,22 @@ export type CrisisService = {
 };
 
 /**
+ * CustomTtsCapability
+ *
+ * Custom voice-server voices a composition offers; absent where the operator did not configure one.
+ */
+export type CustomTtsCapability = {
+    /**
+     * Default Voice
+     */
+    default_voice: string;
+    /**
+     * Voices
+     */
+    voices: Array<string>;
+};
+
+/**
  * EnsureAnimaStartersRequest
  */
 export type EnsureAnimaStartersRequest = {
@@ -3167,7 +3183,7 @@ export type PyAnimaTtsRunOptions = {
     /**
      * Provider
      */
-    provider?: 'browser' | 'pocket_tts' | 'elevenlabs' | 'gemini' | null;
+    provider?: 'browser' | 'pocket_tts' | 'elevenlabs' | 'gemini' | 'custom_tts' | null;
     /**
      * Transport
      */
@@ -10440,6 +10456,7 @@ export type RuntimeCapabilities = {
      * Content Generation
      */
     content_generation?: boolean;
+    custom_tts?: CustomTtsCapability | null;
     gemini_tts?: GeminiTtsCapability | null;
     /**
      * Library Previews

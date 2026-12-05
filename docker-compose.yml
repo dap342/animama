@@ -71,6 +71,14 @@ services:
       ANIMAMA_DATA_ROOT: /var/lib/animama/data
       ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      # The operator's custom voice server (docs/backend/integrations/voice-and-speech.md).
+      # The token belongs in the owner-only secrets file; the rest is nonsecret.
+      ANIMAMA_CUSTOM_TTS_URL: ${ANIMAMA_CUSTOM_TTS_URL:-}
+      ANIMAMA_CUSTOM_TTS_TOKEN: ${ANIMAMA_CUSTOM_TTS_TOKEN:-}
+      ANIMAMA_CUSTOM_TTS_VOICES: ${ANIMAMA_CUSTOM_TTS_VOICES:-}
+      ANIMAMA_CUSTOM_TTS_DEFAULT_VOICE: ${ANIMAMA_CUSTOM_TTS_DEFAULT_VOICE:-}
+      ANIMAMA_CUSTOM_TTS_TIMEOUT_SECONDS: ${ANIMAMA_CUSTOM_TTS_TIMEOUT_SECONDS:-60}
+      ANIMAMA_CUSTOM_TTS_MAX_IN_FLIGHT: ${ANIMAMA_CUSTOM_TTS_MAX_IN_FLIGHT:-2}
       ANIMAMA_ELEVENLABS_REALTIME_TTS_USE_BACKEND_INTERMEDIARY: ${ANIMAMA_ELEVENLABS_REALTIME_TTS_USE_BACKEND_INTERMEDIARY:-}
       ANIMAMA_DATABASE_URL: "postgresql+asyncpg://${POSTGRES_USER:-animama}:${POSTGRES_PASSWORD:-a}@postgres:5432/${POSTGRES_DB:-animama}"
       # Shared database bootstrap uses the same private database as the API.

@@ -3,7 +3,8 @@
 The chat model may write short bracketed directions in ``speech``, such as
 ``[laughs]`` or ``<long pause>``. Gemini performs a small set of them in angle
 brackets, ElevenLabs performs free-form directions in square brackets, and every
-other reader needs them removed. This module is the backend half of one grammar;
+other reader needs them removed. The custom voice server reads plain text, so
+its policy drops every tag. This module is the backend half of one grammar;
 product-ui's ``lib/chat/audio-tags.ts`` is the browser half. Both run
 ``tests/fixtures/audio-tag-cases.json``, so they agree on every case.
 
@@ -21,7 +22,7 @@ from typing import Literal, get_args
 import regex
 
 AudioTagClass = Literal["sound_effect", "nonverbal", "pacing", "delivery"]
-SpeechTagProvider = Literal["gemini", "elevenlabs"]
+SpeechTagProvider = Literal["gemini", "elevenlabs", "custom_tts"]
 
 # At most this many sounds (non-verbal sounds, sound effects and pauses) reach a
 # voice per reply; emotion and delivery directions are not capped.
@@ -291,6 +292,9 @@ class ProviderSpeechText:
         return text
 
     def _accepted(self, tag: AudioTag) -> str | None:
+        if self.provider == "custom_tts":
+            # A plain-text speech model reads tags as words, so every tag is dropped.
+            return None
         neutral = _neutral(tag.content)
         if self.provider == "gemini":
             if neutral is None:
