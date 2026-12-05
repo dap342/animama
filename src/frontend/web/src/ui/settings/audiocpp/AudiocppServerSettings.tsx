@@ -437,7 +437,15 @@ export function AudiocppServerSettings({ disabled }: { disabled: boolean }) {
           </p>
         </div>
         {vault ? (
-          <div className="space-y-2">
+          // Most servers take no token, so the field waits behind a disclosure;
+          // it starts open while a token is saved, so its state stays visible.
+          <details
+            className="space-y-2"
+            open={saved.token !== "not_set" || undefined}
+          >
+            <summary className="cursor-pointer text-xs font-medium">
+              {tModels("connectionForm.advanced")}
+            </summary>
             <Label htmlFor={`${formId}-token`}>
               {t("audiocpp.token.label")}{" "}
               <span className="text-muted-foreground font-normal">
@@ -460,7 +468,7 @@ export function AudiocppServerSettings({ disabled }: { disabled: boolean }) {
             <p className="text-muted-foreground text-xs">
               {t("audiocpp.token.encrypted")}
             </p>
-          </div>
+          </details>
         ) : null}
         {line ? (
           <p
