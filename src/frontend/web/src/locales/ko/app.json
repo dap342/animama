@@ -179,6 +179,8 @@
       "browserGenerateFailed": "이 답변의 브라우저 음성을 생성하지 못했습니다.",
       "browserPlayFailed": "이 답변의 브라우저 음성을 재생하지 못했습니다.",
       "browserUnsupported": "이 브라우저는 음성 합성을 지원하지 않습니다.",
+      "customVoiceMissingAnima": "이 답변의 사용자 음성 TTS에는 Anima 컨텍스트가 필요합니다.",
+      "customVoiceUnsupported": "사용자 음성 TTS에는 Web Audio API가 필요하지만 이 브라우저는 지원하지 않습니다.",
       "elevenLabsClosedEarly": "ElevenLabs 실시간 TTS가 재생이 끝나기 전에 종료되었습니다.",
       "elevenLabsConnectionFailed": "이 답변에서 ElevenLabs 실시간 TTS 연결에 실패했습니다.",
       "elevenLabsDecodeFailed": "ElevenLabs 실시간 오디오를 디코딩하지 못했습니다.",

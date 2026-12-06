@@ -28,6 +28,7 @@ import {
 import {
   canFallBackToPocketTts,
   isBrowserSpeechSynthesisSupported,
+  isCustomTtsSupported,
   isElevenLabsTtsSupported,
   isGeminiTtsSupported,
   isPocketTtsSupported,
@@ -92,11 +93,17 @@ function isSingleSquareTag(value: unknown): value is string {
 
 /**
  * The reply text a finalized server voice speaks, as lip-sync and the debug
- * capture should see it: Gemini, the only one, gets its own tag spellings,
- * as the backend prepares them.
+ * capture should see it: Gemini gets its own tag spellings and the custom
+ * voice server's plain-text model drops every tag, as the backend prepares
+ * them. Called only for a finalized server provider.
  */
-function finalizedServerSpeechText(text: string): string {
-  return createProviderSpeechText("gemini")(text);
+function finalizedServerSpeechText(
+  provider: TtsProvider,
+  text: string,
+): string {
+  return createProviderSpeechText(
+    provider === "custom_tts" ? "custom_tts" : "gemini",
+  )(text);
 }
 
 type UseTtsPlaybackResult = {
@@ -187,6 +194,8 @@ type UseTtsPlaybackOptions = {
   ) => PocketAnimaVoiceSelectionContext | null;
   /** Whether the composition offers Gemini voice (`gemini_tts` capability). */
   geminiTtsOffered?: boolean;
+  /** Whether the composition offers the custom voice server (`custom_tts` capability). */
+  customTtsOffered?: boolean;
   getSpeechVoiceSelectionContext?: (runId: string) => {
     animaId: string | null;
     emotionLabel?: string | null;
@@ -242,9 +251,9 @@ function readPocketAudioDurationSec(event: PocketTtsCoreEvent): number | null {
   return null;
 }
 
-/** Runs whose audio the server pushes as PCM: Gemini; ElevenLabs speaks in realtime. */
+/** Runs whose audio the server pushes as PCM: Gemini and the custom voice server; ElevenLabs speaks in realtime. */
 function isFinalizedServerProvider(provider: TtsProvider | null): boolean {
-  return provider === "gemini";
+  return provider === "gemini" || provider === "custom_tts";
 }
 
 export function useTtsPlayback(
@@ -260,6 +269,7 @@ export function useTtsPlayback(
     onSpeechTiming,
     getPocketVoiceSelectionContext,
     geminiTtsOffered = false,
+    customTtsOffered = false,
     getSpeechVoiceSelectionContext,
   } = options;
   const logger = useMemo(() => createLogger("TTSPlayback"), []);
@@ -637,7 +647,7 @@ export function useTtsPlayback(
       const provider = resolvePreferredTtsProvider({
         savedProvider,
         platform,
-        offers: { gemini: geminiTtsOffered },
+        offers: { gemini: geminiTtsOffered, customTts: customTtsOffered },
       }).provider;
       if (!provider) return null;
 
@@ -659,6 +669,11 @@ export function useTtsPlayback(
         return null;
       }
 
+      if (provider === "custom_tts" && !isCustomTtsSupported()) {
+        warnOnceForRun(runId, "custom_tts_unsupported");
+        return null;
+      }
+
       if (provider === "elevenlabs" && !isElevenLabsTtsSupported()) {
         warnOnceForRun(runId, "elevenlabs_unsupported");
         return null;
@@ -670,6 +685,7 @@ export function useTtsPlayback(
       effectivePreferences.speech?.tts_enabled,
       effectivePreferences.speech?.tts_provider,
       geminiTtsOffered,
+      customTtsOffered,
       platform,
       warnOnceForRun,
     ],
@@ -1358,13 +1374,13 @@ export function useTtsPlayback(
       runIdRef.current = runId;
       warnedKeysRef.current.clear();
       const provider = resolveActiveProvider(runId);
-      if (provider === "elevenlabs" || provider === "gemini") {
+      if (provider === "elevenlabs" || isFinalizedServerProvider(provider)) {
         const speechContext = resolveSpeechRuntimeContext(runId);
         if (!speechContext?.animaId) {
           warnOnceForRun(runId, `${provider}_missing_persona`);
-        } else if (isFinalizedServerProvider(provider)) {
+        } else if (provider === "gemini" || provider === "custom_tts") {
           finalizedProviderRef.current = provider;
-          prepareFinalizedRun(runId);
+          prepareFinalizedRun(runId, provider);
           logger.info("Run", "Waiting for finalized server speech text", {
             runId,
             provider,
@@ -1417,7 +1433,7 @@ export function useTtsPlayback(
         onSpeechText?.({
           runId,
           provider,
-          text: finalizedServerSpeechText(runSpeechTextRef.current),
+          text: finalizedServerSpeechText(provider, runSpeechTextRef.current),
           final: false,
         });
       }
@@ -1538,7 +1554,7 @@ export function useTtsPlayback(
         runId,
         provider,
         text: isFinalizedServerProvider(provider)
-          ? finalizedServerSpeechText(runSpeechTextRef.current)
+          ? finalizedServerSpeechText(provider, runSpeechTextRef.current)
           : plannedTextRef.current,
         final: true,
       });

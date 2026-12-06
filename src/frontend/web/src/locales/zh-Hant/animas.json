@@ -610,6 +610,14 @@
       "useFor": "用於 {{anima}}",
       "downloadsEnded": "語音複製所需的模型已無法下載。已儲存的複製語音仍可繼續使用。"
     },
+    "customVoice": {
+      "listLabel": "伺服器語音",
+      "name": "自訂語音",
+      "note": "回覆文字會傳送至您自己的語音伺服器。",
+      "saveFailed": "儲存語音失敗，請重試。",
+      "saved": "語音已儲存。",
+      "sectionLabel": "自訂語音伺服器"
+    },
     "elevenLabs": {
       "idLabel": "語音 ID",
       "idPlaceholder": "輸入語音 ID",

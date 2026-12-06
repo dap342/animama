@@ -237,6 +237,10 @@
         "unsupported": "Speech synthesis is not supported in this browser."
       },
       "browserOnly": "{{provider}} can only run in a browser context.",
+      "customVoice": {
+        "description": "Speech from your own voice server, streamed by the backend. Reply text is sent to it.",
+        "label": "Custom voice"
+      },
       "elevenLabs": {
         "description": "Realtime ElevenLabs speech with Eleven v4 Turbo."
       },

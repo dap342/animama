@@ -47,8 +47,10 @@ def test_finds_tags(row: dict[str, object]) -> None:
 def test_provider_speech_text(case: dict[str, list[str]]) -> None:
     gemini = ProviderSpeechText("gemini")
     elevenlabs = ProviderSpeechText("elevenlabs")
+    custom = ProviderSpeechText("custom_tts")
     assert [gemini.prepare(chunk) for chunk in case["chunks"]] == case["gemini"]
     assert [elevenlabs.prepare(chunk) for chunk in case["chunks"]] == case["elevenlabs"]
+    assert [custom.prepare(chunk) for chunk in case["chunks"]] == case["custom_tts"]
     assert [strip_audio_tags(chunk) for chunk in case["chunks"]] == case["stripped"]
 
 

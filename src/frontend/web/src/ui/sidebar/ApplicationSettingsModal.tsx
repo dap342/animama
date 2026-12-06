@@ -859,7 +859,10 @@ export function ApplicationSettingsModal({
         const resolvedTts = resolvePreferredTtsProvider({
           savedProvider: initialSavedTtsProvider,
           platform,
-          offers: { gemini: capabilities.gemini_tts != null },
+          offers: {
+            gemini: capabilities.gemini_tts != null,
+            customTts: capabilities.custom_tts != null,
+          },
         });
 
         if (cancelled) return;
@@ -948,8 +951,10 @@ export function ApplicationSettingsModal({
     offlineRoute.engine,
   );
   const geminiTtsOffered = runtimeCapabilities.data?.gemini_tts != null;
+  const customTtsOffered = runtimeCapabilities.data?.custom_tts != null;
   const ttsProviderOptions = getTtsProviderOptions(platform, {
     gemini: geminiTtsOffered,
+    customTts: customTtsOffered,
   });
 
   const selectedSttOption = getSttSettingsSelection(

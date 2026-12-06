@@ -99,6 +99,16 @@ export function geminiVoice(
   return typeof profile.voice === "string" ? profile.voice : null;
 }
 
+/** The Anima's saved custom voice-server voice, if any. */
+export function customVoice(
+  speech: { [key: string]: unknown } | undefined,
+): string | null {
+  const profile = speech?.custom_tts;
+  if (!profile || typeof profile !== "object" || !("voice" in profile))
+    return null;
+  return typeof profile.voice === "string" ? profile.voice : null;
+}
+
 /** Persist choices independently of which provider is currently used for replies. */
 export function AnimaVoicesEditor() {
   const apiClient = useProductApiClient();
@@ -115,6 +125,7 @@ export function AnimaVoicesEditor() {
   } = useSettings();
   const runtime = usePocketTtsRuntime();
   const geminiTts = useRuntimeCapabilities().data?.gemini_tts ?? null;
+  const customTts = useRuntimeCapabilities().data?.custom_tts ?? null;
   const downloads = usePocketVoiceDownloads({ enabled: true });
   const pending = useRef(false);
   const [saving, setSaving] = useState(false);
@@ -134,9 +145,11 @@ export function AnimaVoicesEditor() {
         ? PROVIDER_NAMES.elevenlabs
         : configuredProvider === "gemini"
           ? PROVIDER_NAMES.gemini
-          : configuredProvider === "browser"
-            ? t("voices.provider.browser")
-            : null;
+          : configuredProvider === "custom_tts"
+            ? t("voices.customVoice.name")
+            : configuredProvider === "browser"
+              ? t("voices.provider.browser")
+              : null;
   const activeProvider = effectivePreferences.speech?.tts_enabled
     ? configuredProvider
     : null;
@@ -151,6 +164,11 @@ export function AnimaVoicesEditor() {
   const selectedGeminiVoice = geminiTts
     ? (geminiTts.voices.find((voice) => voice === savedGeminiVoice) ??
       geminiTts.default_voice)
+    : null;
+  const savedCustomVoice = customVoice(animaPreferences?.speech);
+  const selectedCustomVoice = customTts
+    ? (customTts.voices.find((voice) => voice === savedCustomVoice) ??
+      customTts.default_voice)
     : null;
   // Samples use the model replies are spoken with.
   const geminiModelId =
@@ -192,11 +210,28 @@ export function AnimaVoicesEditor() {
     }
   };
 
+  const saveCustomVoice = async (voice: string) => {
+    if (disabled || pending.current) throw new Error("Voice settings busy");
+    pending.current = true;
+    setSaving(true);
+    try {
+      await updateAnimaPreferences({ speech: { custom_tts: { voice } } });
+      toast.success(t("voices.customVoice.saved"));
+    } catch (error) {
+      toast.error(t("voices.customVoice.saveFailed"));
+      throw error;
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
+  };
+
   const saveProvider = async (provider: string) => {
     if (
       provider !== "pocket_tts" &&
       provider !== "elevenlabs" &&
-      !(provider === "gemini" && geminiTts)
+      !(provider === "gemini" && geminiTts) &&
+      !(provider === "custom_tts" && customTts)
     )
       return;
     if (disabled || pending.current) return;
@@ -312,6 +347,11 @@ export function AnimaVoicesEditor() {
               </SelectItem>
               {geminiTts ? (
                 <SelectItem value="gemini">{PROVIDER_NAMES.gemini}</SelectItem>
+              ) : null}
+              {customTts ? (
+                <SelectItem value="custom_tts">
+                  {t("voices.customVoice.name")}
+                </SelectItem>
               ) : null}
             </SelectContent>
           </Select>
@@ -490,6 +530,46 @@ export function AnimaVoicesEditor() {
             }
             onSelect={saveGeminiVoice}
           />
+        </section>
+      ) : null}
+      {configuredProvider === "custom_tts" && customTts ? (
+        <section
+          className="space-y-3"
+          aria-label={t("voices.customVoice.sectionLabel")}
+        >
+          <ProviderHeading
+            name={t("voices.customVoice.name")}
+            active={activeProvider === "custom_tts"}
+          />
+          <div className="space-y-2">
+            <label
+              htmlFor="anima-custom-voice"
+              className="text-muted-foreground text-xs"
+            >
+              {t("voices.customVoice.listLabel")}
+            </label>
+            <Select
+              value={selectedCustomVoice ?? customTts.default_voice}
+              onValueChange={(voice) => {
+                void saveCustomVoice(voice);
+              }}
+              disabled={disabled}
+            >
+              <SelectTrigger id="anima-custom-voice" className="w-full">
+                <SelectValue placeholder={t("voices.customVoice.listLabel")} />
+              </SelectTrigger>
+              <SelectContent>
+                {customTts.voices.map((voice) => (
+                  <SelectItem key={voice} value={voice}>
+                    {voice}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-muted-foreground text-xs">
+              {t("voices.customVoice.note")}
+            </p>
+          </div>
         </section>
       ) : null}
     </div>

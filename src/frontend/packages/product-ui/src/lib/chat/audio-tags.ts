@@ -25,7 +25,7 @@ export type AudioTagClass =
   | "delivery";
 
 /** The voices that perform audio tags. */
-export type SpeechTagProvider = "gemini" | "elevenlabs";
+export type SpeechTagProvider = "gemini" | "elevenlabs" | "custom_tts";
 
 /**
  * At most this many sounds (non-verbal sounds, sound effects and pauses) reach
@@ -349,6 +349,10 @@ export function createProviderSpeechText(
   let sounds = 0;
 
   const accepted = (tag: AudioTagMatch): string | null => {
+    if (provider === "custom_tts") {
+      // A plain-text speech model reads tags as words, so every tag is dropped.
+      return null;
+    }
     const neutral = neutralAudioTag(tag.content);
     let label: string;
     let sound: boolean;

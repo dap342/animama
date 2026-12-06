@@ -200,6 +200,10 @@
         "unsupported": "此浏览器不支持语音合成。"
       },
       "browserOnly": "{{provider}} 只能在浏览器环境中运行。",
+      "customVoice": {
+        "description": "由后端流式传输的您自己的语音服务器语音。回复文本会发送到该服务器。",
+        "label": "自定义语音"
+      },
       "elevenLabs": {
         "description": "使用 Eleven v4 Turbo 的实时 ElevenLabs 语音。"
       },

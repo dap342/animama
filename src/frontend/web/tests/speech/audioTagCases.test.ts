@@ -47,11 +47,13 @@ describe("shared audio tag cases", () => {
 
   it.each(audioTagCases.cases)(
     "$id",
-    ({ chunks, gemini, elevenlabs, stripped }) => {
+    ({ chunks, gemini, elevenlabs, custom_tts: customTts, stripped }) => {
       const forGemini = createProviderSpeechText("gemini");
       const forElevenLabs = createProviderSpeechText("elevenlabs");
+      const forCustom = createProviderSpeechText("custom_tts");
       expect(chunks.map((chunk) => forGemini(chunk))).toEqual(gemini);
       expect(chunks.map((chunk) => forElevenLabs(chunk))).toEqual(elevenlabs);
+      expect(chunks.map((chunk) => forCustom(chunk))).toEqual(customTts);
       expect(chunks.map((chunk) => stripAudioTags(chunk))).toEqual(stripped);
     },
   );

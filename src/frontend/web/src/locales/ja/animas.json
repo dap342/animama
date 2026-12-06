@@ -610,6 +610,14 @@
       "useFor": "{{anima}} に使う",
       "downloadsEnded": "音声クローンには、ダウンロードできなくなったモデルが必要です。保存したクローンは引き続き使えます。"
     },
+    "customVoice": {
+      "listLabel": "サーバーのボイス",
+      "name": "カスタムボイス",
+      "note": "返信のテキストは独自の音声サーバーに送信されます。",
+      "saveFailed": "ボイスの保存に失敗しました。もう一度お試しください。",
+      "saved": "ボイスを保存しました。",
+      "sectionLabel": "カスタム音声サーバー"
+    },
     "elevenLabs": {
       "idLabel": "音声 ID",
       "idPlaceholder": "音声 ID を入力",

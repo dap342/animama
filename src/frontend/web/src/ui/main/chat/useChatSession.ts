@@ -42,6 +42,7 @@ const VISEME_SYNC_PROVIDERS = new Set([
   "pocket_tts",
   "elevenlabs",
   "gemini",
+  "custom_tts",
   "browser",
 ]);
 
@@ -321,13 +322,14 @@ export function useChatSession(args: UseChatSessionArgs) {
     ],
   );
   const ttsEnabled = effectivePreferences.speech?.tts_enabled === true;
-  // Gemini speaks only where the composition offers it.
+  // Gemini and the custom voice server speak only where the composition offers them.
   const geminiTtsOffered = runtimeCapabilities.data?.gemini_tts != null;
+  const customTtsOffered = runtimeCapabilities.data?.custom_tts != null;
   const ttsProvider = ttsEnabled
     ? resolvePreferredTtsProvider({
         savedProvider: toTtsProvider(effectivePreferences.speech?.tts_provider),
         platform,
-        offers: { gemini: geminiTtsOffered },
+        offers: { gemini: geminiTtsOffered, customTts: customTtsOffered },
       }).provider
     : null;
   const elevenLabsModelId =
@@ -364,6 +366,7 @@ export function useChatSession(args: UseChatSessionArgs) {
     onSpeechTiming: appendProviderSpeechTiming,
     getPocketVoiceSelectionContext,
     geminiTtsOffered,
+    customTtsOffered,
     getSpeechVoiceSelectionContext: (runId) => {
       const context = getPocketVoiceSelectionContext(runId);
       if (!context) return null;
@@ -413,8 +416,9 @@ export function useChatSession(args: UseChatSessionArgs) {
     enabled: ttsEnabled,
     provider: ttsProvider,
     elevenLabsModelId,
-    // Only Gemini pushes finalized audio; ElevenLabs speaks in realtime.
-    finalizedServerAudio: ttsProvider === "gemini",
+    // Only Gemini and the custom voice server push finalized audio; ElevenLabs speaks in realtime.
+    finalizedServerAudio:
+      ttsProvider === "gemini" || ttsProvider === "custom_tts",
     dispatchOptions: chatTtsDispatchOptions({
       provider: ttsProvider,
       elevenLabsModelId,

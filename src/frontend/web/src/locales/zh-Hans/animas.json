@@ -610,6 +610,14 @@
       "useFor": "用于 {{anima}}",
       "downloadsEnded": "语音克隆需要的模型已无法下载。已保存的克隆语音仍可继续使用。"
     },
+    "customVoice": {
+      "listLabel": "服务器语音",
+      "name": "自定义语音",
+      "note": "回复文本将发送到您自己的语音服务器。",
+      "saveFailed": "保存语音失败，请重试。",
+      "saved": "语音已保存。",
+      "sectionLabel": "自定义语音服务器"
+    },
     "elevenLabs": {
       "idLabel": "语音 ID",
       "idPlaceholder": "输入语音 ID",

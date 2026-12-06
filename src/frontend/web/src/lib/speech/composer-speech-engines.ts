@@ -46,7 +46,10 @@ export function composerSpeechEngines({
   /** The UI Locale, which picks the offline engine unless one is saved. */
   locale: string | undefined;
   capabilities:
-    | (OfflineSpeechCapabilities & { gemini_tts?: unknown })
+    | (OfflineSpeechCapabilities & {
+        gemini_tts?: unknown;
+        custom_tts?: unknown;
+      })
     | undefined;
 }): ComposerSpeechEngines {
   if (!capabilities) return { dictation: null, voiceMode: null };
@@ -78,20 +81,31 @@ export function composerSpeechEngines({
       ? resolvePreferredTtsProvider({
           savedProvider: toTtsProvider(preferences.speech.tts_provider),
           platform,
-          offers: { gemini: capabilities.gemini_tts != null },
+          offers: {
+            gemini: capabilities.gemini_tts != null,
+            customTts: capabilities.custom_tts != null,
+          },
         }).provider
       : null;
   const sttLine = t("composer.speechEngines.stt", { stt });
   const ttsLine = t("composer.speechEngines.tts", {
     tts: ttsProvider
-      ? ttsProviderName(ttsProvider, tVoice("providers.tts.browser.label"))
+      ? ttsProviderName(
+          ttsProvider,
+          tVoice("providers.tts.browser.label"),
+          tVoice("providers.tts.customVoice.label"),
+        )
       : t("composer.speechEngines.ttsOff"),
   });
   return { dictation: [sttLine], voiceMode: [sttLine, ttsLine] };
 }
 
-/** A TTS provider's product name; only the browser's is translated. */
-function ttsProviderName(provider: TtsProvider, browserName: string): string {
+/** A TTS provider's product name; only the browser's and the custom server's are translated. */
+function ttsProviderName(
+  provider: TtsProvider,
+  browserName: string,
+  customVoiceName: string,
+): string {
   switch (provider) {
     case "browser":
       return browserName;
@@ -101,5 +115,7 @@ function ttsProviderName(provider: TtsProvider, browserName: string): string {
       return "ElevenLabs";
     case "gemini":
       return "Gemini";
+    case "custom_tts":
+      return customVoiceName;
   }
 }

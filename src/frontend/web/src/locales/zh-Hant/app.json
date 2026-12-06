@@ -179,6 +179,8 @@
       "browserGenerateFailed": "無法為此回覆產生瀏覽器語音。",
       "browserPlayFailed": "無法為此回覆播放瀏覽器語音。",
       "browserUnsupported": "此瀏覽器不支援語音合成。",
+      "customVoiceMissingAnima": "此回覆的自訂語音 TTS 需要 Anima 上下文。",
+      "customVoiceUnsupported": "自訂語音 TTS 需要 Web Audio API，但此瀏覽器不支援。",
       "elevenLabsClosedEarly": "ElevenLabs 即時 TTS 在播放完成前已關閉。",
       "elevenLabsConnectionFailed": "此回覆的 ElevenLabs 即時 TTS 連線失敗。",
       "elevenLabsDecodeFailed": "無法解碼 ElevenLabs 即時音訊。",

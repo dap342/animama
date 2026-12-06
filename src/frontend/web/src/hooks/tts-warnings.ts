@@ -30,6 +30,10 @@ export function ttsWarningText(reason: string, message?: string): string {
       return t("tts.warnings.geminiUnsupported");
     case "gemini_missing_persona":
       return t("tts.warnings.geminiMissingAnima");
+    case "custom_tts_unsupported":
+      return t("tts.warnings.customVoiceUnsupported");
+    case "custom_tts_missing_persona":
+      return t("tts.warnings.customVoiceMissingAnima");
     case "elevenlabs_ws_error":
       return t("tts.warnings.elevenLabsConnectionFailed");
     case "elevenlabs_ws_closed":

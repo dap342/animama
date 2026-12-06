@@ -621,6 +621,14 @@
       "usedFor": "{{voice}} is now {{anima}}'s voice. It applies the next time you open the chat.",
       "useFor": "Use for {{anima}}"
     },
+    "customVoice": {
+      "listLabel": "Server voice",
+      "name": "Custom voice",
+      "note": "Reply text is sent to your own voice server.",
+      "saved": "Voice saved.",
+      "saveFailed": "Failed to save the voice. Try again.",
+      "sectionLabel": "Custom voice server"
+    },
     "elevenLabs": {
       "idLabel": "Voice ID",
       "idPlaceholder": "Enter voice ID",

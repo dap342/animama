@@ -117,3 +117,49 @@ describe("Gemini voice", () => {
     ).not.toBe("gemini");
   });
 });
+
+describe("Custom voice server", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function withWebAudio() {
+    vi.stubGlobal("window", { AudioContext: class {} });
+  }
+
+  it("is offered only where the composition reports a configured server", () => {
+    withWebAudio();
+    expect(getTtsProviderOptions().map((option) => option.id)).not.toContain(
+      "custom_tts",
+    );
+    const custom = getTtsProviderOptions(undefined, {
+      customTts: true,
+    }).find((option) => option.id === "custom_tts");
+    expect(custom).toMatchObject({ disabled: false });
+    expect(typeof custom?.label).toBe("string");
+  });
+
+  it("needs only Web Audio, since the server pushes its audio", () => {
+    withWebAudio();
+    expect(isTtsProviderSupported("custom_tts")).toBe(true);
+    vi.stubGlobal("window", {});
+    expect(isTtsProviderSupported("custom_tts")).toBe(false);
+  });
+
+  it("is kept when saved and offered, but never chosen automatically", () => {
+    withWebAudio();
+    expect(
+      resolvePreferredTtsProvider({
+        savedProvider: "custom_tts",
+        offers: { customTts: true },
+      }).provider,
+    ).toBe("custom_tts");
+    // Without the composition's offer, the saved choice falls back.
+    expect(
+      resolvePreferredTtsProvider({ savedProvider: "custom_tts" }).provider,
+    ).not.toBe("custom_tts");
+    expect(
+      resolvePreferredTtsProvider({ savedProvider: null }).provider,
+    ).not.toBe("custom_tts");
+  });
+});

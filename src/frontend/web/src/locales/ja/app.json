@@ -179,6 +179,8 @@
       "browserGenerateFailed": "この返信のブラウザー音声を生成できませんでした。",
       "browserPlayFailed": "この返信のブラウザー音声を再生できませんでした。",
       "browserUnsupported": "このブラウザーは音声合成に対応していません。",
+      "customVoiceMissingAnima": "この返信のカスタムボイス読み上げには Anima のコンテキストが必要です。",
+      "customVoiceUnsupported": "カスタムボイスの読み上げには Web Audio API が必要ですが、このブラウザーは対応していません。",
       "elevenLabsClosedEarly": "ElevenLabs のリアルタイム読み上げが再生完了前に終了しました。",
       "elevenLabsConnectionFailed": "この返信で ElevenLabs のリアルタイム読み上げに接続できませんでした。",
       "elevenLabsDecodeFailed": "ElevenLabs のリアルタイム音声をデコードできませんでした。",

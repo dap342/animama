@@ -200,6 +200,10 @@
         "unsupported": "此瀏覽器不支援語音合成。"
       },
       "browserOnly": "{{provider}} 只能在瀏覽器環境中執行。",
+      "customVoice": {
+        "description": "由後端串流傳輸的您自己的語音伺服器語音。回覆文字會傳送至該伺服器。",
+        "label": "自訂語音"
+      },
       "elevenLabs": {
         "description": "使用 Eleven v4 Turbo 的即時 ElevenLabs 語音。"
       },

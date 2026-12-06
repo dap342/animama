@@ -36,6 +36,7 @@ export type LipSyncCaptureFile = Omit<LipSyncCapture, "pcm" | "timing"> & {
 const PROVIDERS: readonly SpeechPcmProvider[] = [
   "elevenlabs",
   "gemini",
+  "custom_tts",
   "pocket",
 ];
 

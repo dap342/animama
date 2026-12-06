@@ -9,7 +9,11 @@
  * Browser speech, whose audio cannot be captured, reports its utterances.
  */
 
-export type SpeechPcmProvider = "elevenlabs" | "gemini" | "pocket";
+export type SpeechPcmProvider =
+  | "elevenlabs"
+  | "gemini"
+  | "custom_tts"
+  | "pocket";
 
 export type SpeechPcmTapEvent = {
   runId: string;
@@ -21,8 +25,9 @@ export type SpeechPcmTapEvent = {
    */
   pcm: Int16Array | Float32Array;
   /**
-   * When the chunk starts a new speech part, the part's text. Gemini speaks a
-   * reply in parts, and lip-sync plans each against its own audio.
+   * When the chunk starts a new speech part, the part's text. A finalized
+   * provider speaks a reply in parts, and lip-sync plans each against its
+   * own audio.
    */
   partText?: string;
 };

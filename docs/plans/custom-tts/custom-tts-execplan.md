@@ -55,8 +55,11 @@ Ownership and boundaries:
 ## Progress
 
 - [x] Phase 1: backend provider, service and contracts. Done 2026-12-05;
-      review pending.
-- [ ] Phase 2: generated client, frontend wiring, settings UI and i18n.
+      review passed (4 optional findings fixed, recheck passed); commit
+      `cba9ce45`.
+- [x] Phase 2: generated client, frontend wiring, settings UI and i18n.
+      Done 2026-12-05; checks recorded below; review passed 2026-12-06
+      (no required findings; F1 and F2 fixed, F3 rejected; recheck passed).
 - [ ] Phase 3: documentation.
 - [ ] Final integration review.
 
@@ -476,6 +479,162 @@ section at desktop size on the task stack.
 
 Completion: checks pass; visual check matches existing styling; review
 leaves no blocker.
+
+Phase record: starting source `cba9ce45` (plus the regenerated client already
+committed there); GitHub publication deferred (D6).
+
+Results (2026-12-05, working tree):
+
+- **Wiring:** `TtsProviderPreference` and `TTS_PROVIDERS` gain `custom_tts`;
+  `TtsProviderOffers.customTts`; `isCustomTtsSupported` (Web Audio only, shared
+  with Gemini's check); capability-gated option in `getTtsProviderOptions`;
+  explicit-only resolution (never automatic, and excluded from the automatic
+  fallback alongside Gemini). `SpeechPcmProvider` (the lip-sync tap) and the
+  capture-file provider list gain `custom_tts`. `chatTtsDispatchOptions` gains
+  the case, delegating to the new `buildCustomChatTtsDispatchOptions` (no
+  model id). `useChatSession` passes `customTtsOffered`, includes the provider
+  in `finalizedServerAudio` and the viseme provider set;
+  `ChatSpeechPolicy.provider` (product-ui `session-bindings.ts`) widens to the
+  provider union. `useTtsPlayback` accepts the provider in
+  `finalizedServerSpeechText` (custom drops every tag — the TS mirror
+  `createProviderSpeechText("custom_tts")` of the backend policy), treats
+  custom runs as server-pushed, offers resolution with both offers, and
+  prepares the finalized runtime with the run's provider.
+  `useFinalizedTtsRuntime` threads the run's provider into its PCM tap events
+  (no more hard-coded `"gemini"`); `prepareRun(runId, provider)` names it and
+  later calls reuse the runtime. The composer's speech-engine line and both
+  settings-modal offer sites include the capability. `VoiceLoadoutSection`
+  offers the provider as the Anima's TTS, lists the configured voices in a
+  simple select (saved at `speech.custom_tts.voice`, unknown names fall back
+  to the configured default) and gates the provider choice on the capability.
+- **i18n:** `providers.tts.customVoice` (label, description) in
+  `voice.json` and `voices.customVoice` (name, sectionLabel, listLabel, note,
+  saved, saveFailed) in `animas.json`, all five locales (en, ja, ko, zh-Hans,
+  zh-Hant); the i18n extractor's canonical ordering applied via
+  `pnpm i18n:extract` and `resources.d.ts` regenerated. Review revision F1
+  adds `tts.warnings.customVoiceUnsupported` and
+  `tts.warnings.customVoiceMissingAnima` in `app.json`, same five locales.
+- **Tests:** new `custom-chat-tts-dispatch.test.ts` (payload shape);
+  `chat-tts-dispatch.test.ts` covers the case; `tts-provider.test.ts` gains a
+  "Custom voice server" suite (offer gating, Web Audio requirement,
+  explicit-only resolution); `useTtsPlayback.test.tsx` gains a
+  "playing custom voice-server audio" suite (pushed audio with tag dropping
+  asserted through `onSpeechText`, provider in audio signals, no preparation
+  without the offer) and its resolver mock covers the custom offer;
+  `useFinalizedTtsRuntime.test.tsx` asserts the tap events name the run's
+  provider; new `VoiceLoadoutSection.custom.test.tsx` (voices listed, unknown
+  saved name falls back, saves `speech.custom_tts.voice`, no offer without
+  the capability). Review revision F2 extends the shared audio-tag fixture
+  with `custom_tts` golden rows asserted by both sides (backend 132 cases,
+  frontend consumer included in the 134-case rerun).
+- **Checks** (this working tree): `pnpm check` exit 0 (with
+  `NODE_OPTIONS=--max-old-space-size=8192`); `pnpm web:lint` exit 0;
+  `pnpm prettier:check` clean after formatting three files;
+  `pnpm i18n:check` clean; targeted vitest over the touched areas
+  (`src/lib/chat`, `src/lib/speech`, playback + finalized-runtime hooks,
+  `src/ui/animas`, `src/ui/sidebar`, `src/lib/lipsync`): 853 passed.
+- **Environmental limits (verified on the clean tree, not this change):** the
+  full `pnpm web:test` (2026-12-06, 748 files, 7110 passed) fails 32 cases
+  in exactly four files, all with the same root cause — happy-dom gets no
+  `window.localStorage` under this machine's Node 26 ("--localstorage-file
+  was not provided"): `useDesktopShortcutPermission.test.tsx`,
+  `useDesktopVoiceShortcuts.test.tsx`,
+  `src/ui/action-editor/ActionEditorPage.draft.test.tsx` and
+  `src/ui/content-creator/useCreatorSave.hook.test.tsx` (`useDesktopPipShortcut`
+  passes). The same four files fail with the same 32 cases on the stashed
+  clean tree at the same revision, confirmed 2026-12-06 by a pathspec rerun
+  on both trees; none of them is in this change's areas, and the earlier
+  11-case subset report covered only the two shortcut files. They pass in the
+  repository's pinned CI Node. Every touched-area suite passes: the 853
+  targeted vitest cases and all files this change adds or edits. The
+  product-ui browser lifecycle suite needs Playwright's Chromium, being
+  downloaded for this verification; recorded below when run.
+
+#### Code Review #2 Findings
+
+Independent reviewer (analysis), over the same uncommitted working tree as the
+Phase 2 results. **Result: pass, no required findings; three optional.**
+Verified in depth: capability gating and explicit-only resolution across all
+offer sites (settings, sidebar, composer, loadout); contract coherence with
+the Phase 1 generated client (`CustomTtsCapability`, dispatch options,
+`model_id: null`); the tag-policy mirror (backend `_accepted` order and TS
+`accepted` order match, same space substitution and tidy); provider threading
+into the PCM tap and playback (start-run ordering rules out stale provider
+refs); the error path (skip set, no fallback voice, reply and `run.completed`
+untouched); Gemini/ElevenLabs regression review of every shared edit; secrecy
+(no URL/token read, stored, displayed or sent anywhere in `src/frontend` or
+`packages/product-ui`); boundaries (generated client untouched at HEAD,
+product-ui provider-union widening breaks no consumer); i18n key sets
+identical across all five locales; the tree boundary stayed frozen during the
+review. The reviewer independently reran: prettier, i18n (one transient
+ENOENT that did not reproduce on rerun), `openapi-ts:check`, `web:lint`,
+`pnpm check`, and focused vitest (69 files/729 cases plus `src/ui/animas`
+23 files/128 cases) — all green.
+
+- **P2-R1-F1 (optional):** the new warning reasons `custom_tts_unsupported`
+  and `custom_tts_missing_persona` fell through to the generic wording in
+  `tts-warnings.ts`'s switch, where the Gemini and ElevenLabs reasons have
+  their own localized texts.
+- **P2-R1-F2 (optional):** the shared audio-tag fixture
+  (`tests/fixtures/audio-tag-cases.json`) carried no `custom_tts` rows, so
+  provider parity rested on one inline TS case plus the backend tests; rows
+  would protect against future divergence of the drop policy.
+- **P2-R1-F3 (optional, observation):** the plan's step 7 mentioned
+  `terms.json`, which was not modified; the reviewer verified the precedent
+  (no TTS provider is a glossary term) and per-locale consistency of the new
+  strings — no user-visible inconsistency.
+
+#### Code Review #2 Revisions
+
+F1 and F2 accepted (cheap, and they keep the new provider at the same quality
+bar as the existing ones); F3 rejected.
+
+- **F1 (fixed):** `tts-warnings.ts` gains the two cases, keyed
+  `tts.warnings.customVoiceUnsupported` and
+  `tts.warnings.customVoiceMissingAnima` in `app.json` across all five
+  locales, phrased after the Gemini lines with the provider's own label
+  (en: "Custom voice TTS needs the Web Audio API, which this browser lacks."
+  / "…requires an Anima context for this response."). `pnpm i18n:extract`
+  canonicalized the catalogs and regenerated `resources.d.ts`; `pnpm
+  i18n:check` clean.
+- **F2 (fixed):** computing the drop policy over the fixture first showed it
+  differs from `stripAudioTags` on 5 of 23 rows (stray brackets, digit spans
+  and Markdown labels keep their words but lose their bracket characters), so
+  the field is not redundant. Every case row gained a `custom_tts` golden
+  array generated from the backend implementation and eyeballed, the fixture
+  description names what they pin, and both consumers assert them
+  (`tests/test_audio_tags.py` and
+  `src/frontend/web/tests/speech/audioTagCases.test.ts`). Verification:
+  backend audio-tags suite 132 passed; frontend `audioTagCases.test.ts` plus
+  `useTtsPlayback.test.tsx` 134 passed.
+- **F3 (rejected):** matches established precedent — no TTS provider is a
+  glossary term — and the reviewer verified the new strings are internally
+  consistent per locale; no change.
+
+#### Code Review #2 Recheck (repair round 1)
+
+Same reviewer, targeted recheck on tree
+`51599e4b0d999dd755195fdad23a9881d0ca5f10`. **Result: pass — both revisions
+resolve their findings, F3 unchanged as agreed, no new findings.** The
+reviewer diffed the whole working tree against its first-pass state: the only
+files new or changed beyond the described repairs are exactly the repair
+files, plus the expected `resources.d.ts` regeneration; the `docs/**` set
+(out of scope) did not change. F1: the two switch cases sit inside the
+existing reason group, no existing case touched, `default` intact; key names
+match end to end (calls, all five `app.json` catalogs in canonical order,
+regenerated `resources.d.ts`), and the wording reuses each locale's provider
+label. F2: all 23 rows carry the golden column programmatically verified,
+the five rows differing from `stripped` are real and sensible (angle span,
+digit span, Markdown label, >64-char span, tag-before-paren), both consumers
+assert the column, and the reviewer reran both suites on this tree: backend
+132 passed, frontend 134 passed, `i18n:check` and `prettier:check` exit 0 —
+so the TS drop policy ≡ the backend policy is now proven through the shared
+fixture. The repairs are data-only additions; no runtime path beyond the two
+new switch returns changed, and no `tts-warnings` test existed before
+(none needed updating).
+
+Review #2 is closed: pass, one of two repair rounds used. The phase commits
+follow.
 
 ### Phase 3: documentation
 

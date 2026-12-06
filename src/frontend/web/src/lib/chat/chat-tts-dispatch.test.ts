@@ -16,7 +16,7 @@ describe("chatTtsDispatchOptions", () => {
     },
   );
 
-  it("asks the server to speak ElevenLabs and Gemini replies", () => {
+  it("asks the server to speak ElevenLabs, Gemini and custom voice-server replies", () => {
     expect(
       chatTtsDispatchOptions({
         provider: "elevenlabs",
@@ -38,6 +38,20 @@ describe("chatTtsDispatchOptions", () => {
       enabled: true,
       provider: "gemini",
       model_id: "gemini-3.8-flash-tts",
+    });
+    expect(
+      chatTtsDispatchOptions({
+        provider: "custom_tts",
+        elevenLabsModelId: null,
+        geminiModelId: null,
+      })?.tts,
+    ).toEqual({
+      enabled: true,
+      provider: "custom_tts",
+      transport: "auto",
+      language_code: null,
+      model_id: null,
+      finalized_chunking: "sentence",
     });
   });
 

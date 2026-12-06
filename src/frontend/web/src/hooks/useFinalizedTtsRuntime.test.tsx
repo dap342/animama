@@ -116,4 +116,19 @@ describe("useFinalizedTtsRuntime", () => {
       audioDurationSec: expect.closeTo(0.84, 3),
     });
   });
+
+  it("names the run's provider in its tap events", async () => {
+    const events: SpeechPcmTapEvent[] = [];
+    const stop = addSpeechPcmListener((event) => events.push(event));
+
+    await act(async () => {
+      latest.current!.prepareRun("run-2", "custom_tts");
+      latest.current!.acceptAudioChunk("run-2", {
+        audio_base64: pcmBase64(0.2),
+      });
+    });
+    stop();
+
+    expect(events.map((event) => event.provider)).toEqual(["custom_tts"]);
+  });
 });

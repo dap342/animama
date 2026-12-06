@@ -156,17 +156,19 @@ vi.mock("@/lib/speech/tts-provider", async (importOriginal) => ({
   isPocketTtsSupported: () => fixture.pocketSupported,
   isElevenLabsTtsSupported: () => true,
   isGeminiTtsSupported: () => true,
+  isCustomTtsSupported: () => true,
   resolvePreferredTtsProvider: ({
     savedProvider,
     offers,
   }: {
     savedProvider?: string | null;
-    offers?: { gemini?: boolean };
+    offers?: { gemini?: boolean; customTts?: boolean };
   }) => ({
-    // Like the real resolver, a saved Gemini needs the composition's offer (the
-    // real one then falls back to another provider).
+    // Like the real resolver, a saved Gemini or custom-voice choice needs the
+    // composition's offer (the real one then falls back to another provider).
     provider:
-      savedProvider === "gemini" && !offers?.gemini
+      (savedProvider === "gemini" && !offers?.gemini) ||
+      (savedProvider === "custom_tts" && !offers?.customTts)
         ? null
         : (savedProvider ?? null),
     hasExplicitPreference: Boolean(savedProvider),
@@ -213,6 +215,7 @@ function renderPlayback({
       onAudioDurationResolved,
       onSpeechText,
       geminiTtsOffered: true,
+      customTtsOffered: true,
       getPocketVoiceSelectionContext: () => ({
         animaId: ANIMA_ID,
         emotionLabel: "neutral",
@@ -662,7 +665,10 @@ describe("playing Gemini audio the server pushes", () => {
       playback().completeRun("run-1");
     });
 
-    expect(fixture.finalized.prepareRun).toHaveBeenCalledWith("run-1");
+    expect(fixture.finalized.prepareRun).toHaveBeenCalledWith(
+      "run-1",
+      "gemini",
+    );
     expect(fixture.realtime.startRun).not.toHaveBeenCalled();
     expect(fixture.realtime.appendText).not.toHaveBeenCalled();
     expect(fixture.realtime.completeRun).not.toHaveBeenCalled();
@@ -736,6 +742,134 @@ describe("playing Gemini audio the server pushes", () => {
         getSpeechVoiceSelectionContext: () => ({
           animaId: ANIMA_ID,
           modelId: "gemini-3.8-flash-lite-tts",
+        }),
+      });
+      return null;
+    }
+    act(() => {
+      root = createRoot(document.createElement("div"));
+      root.render(<Harness />);
+    });
+    act(() => {
+      latest.current.startRun("run-1");
+      latest.current.acceptFinalizedAudio("run-1", audio);
+    });
+    expect(fixture.finalized.prepareRun).not.toHaveBeenCalled();
+    expect(fixture.finalized.acceptAudioChunk).not.toHaveBeenCalled();
+  });
+});
+
+describe("playing custom voice-server audio the server pushes", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    fixture.pocketSupported = true;
+    fixture.ttsMuted = false;
+    fixture.speech = { tts_provider: "custom_tts" };
+    fixture.realtimeOptions = null;
+    fixture.finalizedOptions = null;
+    fixture.coreHandlers.clear();
+  });
+  afterEach(() => {
+    act(() => root?.unmount());
+    root = null;
+  });
+
+  const audio = {
+    run_id: "run-1",
+    model_id: "custom",
+    output_format: "pcm_24000",
+    audio_base64: "AAA=",
+  };
+
+  it("waits for pushed audio and drops every speech tag from the text", () => {
+    const { playback, onSpeechText } = renderPlayback();
+    act(() => {
+      playback().startRun("run-1");
+      playback().appendToken("run-1", "[laughs] Hello there.");
+      playback().completeRun("run-1");
+    });
+
+    expect(fixture.finalized.prepareRun).toHaveBeenCalledWith(
+      "run-1",
+      "custom_tts",
+    );
+    expect(fixture.realtime.startRun).not.toHaveBeenCalled();
+    expect(fixture.pocket.generateAndWait).not.toHaveBeenCalled();
+    // A plain-text speech model reads tags as words, so lip-sync's speech text
+    // carries none of them.
+    expect(onSpeechText).toHaveBeenCalledWith(
+      expect.objectContaining({
+        runId: "run-1",
+        provider: "custom_tts",
+        text: "Hello there.",
+        final: false,
+      }),
+    );
+  });
+
+  it("plays, finishes and fails the pushed stream", () => {
+    const { playback } = renderPlayback();
+    act(() => {
+      playback().startRun("run-1");
+      playback().acceptFinalizedAudio("run-1", audio);
+      playback().completeFinalizedAudio("run-1");
+      playback().markFinalizedAudioFailed("run-1", "voice error");
+    });
+
+    expect(fixture.finalized.acceptAudioChunk).toHaveBeenCalledWith(
+      "run-1",
+      audio,
+    );
+    expect(fixture.finalized.finishPushedStream).toHaveBeenCalledWith("run-1");
+    expect(fixture.finalized.failPushedStream).toHaveBeenCalledWith(
+      "run-1",
+      "voice error",
+    );
+  });
+
+  it("reports its audio as the custom voice server, so lip-sync follows it", () => {
+    const { playback, onAudioStarted, onAudioEnded, onAudioDurationResolved } =
+      renderPlayback();
+    act(() => {
+      playback().startRun("run-1");
+      fixture.finalizedOptions?.onAudioStarted?.({
+        runId: "run-1",
+        audioContext: {} as AudioContext,
+        audioStartSec: 0.5,
+      });
+      fixture.finalizedOptions?.onAudioDurationResolved?.({
+        runId: "run-1",
+        audioDurationSec: 1.5,
+      });
+      fixture.finalizedOptions?.onAudioEnded?.({
+        runId: "run-1",
+        reason: "natural",
+      });
+    });
+
+    expect(onAudioStarted).toHaveBeenCalledWith(
+      expect.objectContaining({ runId: "run-1", provider: "custom_tts" }),
+    );
+    expect(onAudioDurationResolved).toHaveBeenCalledWith(
+      expect.objectContaining({
+        runId: "run-1",
+        provider: "custom_tts",
+        audioDurationSec: 1.5,
+      }),
+    );
+    expect(onAudioEnded).toHaveBeenCalledWith(
+      expect.objectContaining({ runId: "run-1", provider: "custom_tts" }),
+    );
+  });
+
+  it("does not prepare custom playback without the composition's offer", () => {
+    fixture.speech = { tts_provider: "custom_tts" };
+    const latest = { current: null as unknown as Playback };
+    function Harness() {
+      latest.current = useTtsPlayback({
+        getSpeechVoiceSelectionContext: () => ({
+          animaId: ANIMA_ID,
+          modelId: null,
         }),
       });
       return null;

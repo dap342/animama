@@ -13,6 +13,7 @@ export const TTS_PROVIDERS = [
   "pocket_tts",
   "elevenlabs",
   "gemini",
+  "custom_tts",
 ] as const satisfies readonly TtsProvider[];
 
 type TtsProviderSet = Record<TtsProvider, true>;
@@ -22,6 +23,7 @@ const TTS_PROVIDER_SET: TtsProviderSet = {
   pocket_tts: true,
   elevenlabs: true,
   gemini: true,
+  custom_tts: true,
 };
 
 /** A provider choice; its text is worded in the UI Locale when it is listed. */
@@ -42,12 +44,14 @@ export type ResolveTtsProviderResult = {
 export type TtsProviderOffers = {
   /** Gemini voice, present when runtime capabilities report `gemini_tts`. */
   gemini?: boolean;
+  /** Custom voice server, present when runtime capabilities report `custom_tts`. */
+  customTts?: boolean;
 };
 
 type ResolveTtsProviderInput = {
   savedProvider?: TtsProvider | null;
   platform?: RuntimePlatform;
-  /** Without an offer, a saved Gemini choice falls back like an unsupported provider. */
+  /** Without an offer, a saved Gemini or custom-voice choice falls back like an unsupported provider. */
   offers?: TtsProviderOffers;
 };
 
@@ -152,6 +156,15 @@ export function isElevenLabsTtsSupported(): boolean {
 
 /** Gemini audio is pushed by the server as PCM, so playback needs only Web Audio. */
 export function isGeminiTtsSupported(): boolean {
+  return isServerPushedPcmTtsSupported();
+}
+
+/** Custom voice-server audio is pushed the same way, so it needs the same Web Audio check. */
+export function isCustomTtsSupported(): boolean {
+  return isServerPushedPcmTtsSupported();
+}
+
+function isServerPushedPcmTtsSupported(): boolean {
   const speechWindow = asSpeechSynthesisWindow();
   if (!speechWindow) return false;
   const AudioContextCtor =
@@ -210,6 +223,7 @@ export function isTtsProviderSupported(
   if (provider === "pocket_tts") return isPocketTtsSupported();
   if (provider === "elevenlabs") return isElevenLabsTtsSupported();
   if (provider === "gemini") return isGeminiTtsSupported();
+  if (provider === "custom_tts") return isCustomTtsSupported();
   return false;
 }
 
@@ -265,6 +279,18 @@ export function getTtsProviderOptions(
         : t("providers.tts.webAudioUnsupported"),
     });
   }
+  if (offers.customTts) {
+    const customSupported = isCustomTtsSupported();
+    options.push({
+      id: "custom_tts",
+      label: t("providers.tts.customVoice.label"),
+      description: t("providers.tts.customVoice.description"),
+      disabled: !customSupported,
+      reason: customSupported
+        ? undefined
+        : t("providers.tts.webAudioUnsupported"),
+    });
+  }
 
   return isDesktop
     ? options.filter((option) => option.id !== "browser")
@@ -279,6 +305,7 @@ export function resolvePreferredTtsProvider({
   if (
     savedProvider &&
     (savedProvider !== "gemini" || offers.gemini === true) &&
+    (savedProvider !== "custom_tts" || offers.customTts === true) &&
     isTtsProviderSupported(savedProvider, platform)
   ) {
     return {
@@ -294,10 +321,13 @@ export function resolvePreferredTtsProvider({
     };
   }
 
-  // Gemini needs a key and a composition that offers it, so only an explicit choice selects it.
+  // Gemini and the custom voice server need the composition to offer them, so
+  // only an explicit choice selects either.
   const firstSupported = TTS_PROVIDERS.find(
     (provider) =>
-      provider !== "gemini" && isTtsProviderSupported(provider, platform),
+      provider !== "gemini" &&
+      provider !== "custom_tts" &&
+      isTtsProviderSupported(provider, platform),
   );
 
   return {

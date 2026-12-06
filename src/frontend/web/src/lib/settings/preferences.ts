@@ -43,7 +43,8 @@ export type TtsProviderPreference =
   | "browser"
   | "pocket_tts"
   | "elevenlabs"
-  | "gemini";
+  | "gemini"
+  | "custom_tts";
 
 /** ElevenLabs speaks every reply with Eleven v4 Turbo, streamed while the reply is written. */
 export type ElevenLabsTtsModelId = "eleven_v4_turbo";

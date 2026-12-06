@@ -200,6 +200,10 @@
         "unsupported": "このブラウザーは音声合成に対応していません。"
       },
       "browserOnly": "{{provider}} はブラウザー内でのみ動作します。",
+      "customVoice": {
+        "description": "バックエンドから配信される、自分の音声サーバーの音声。返信テキストはそのサーバーに送信されます。",
+        "label": "カスタムボイス"
+      },
       "elevenLabs": {
         "description": "Eleven v4 Turbo によるリアルタイムの ElevenLabs 音声です。"
       },

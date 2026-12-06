@@ -1102,6 +1102,14 @@ export default interface Resources {
         "usedBy": "{{anima}}'s voice",
         "usedFor": "{{voice}} is now {{anima}}'s voice. It applies the next time you open the chat."
       },
+      "customVoice": {
+        "listLabel": "Server voice",
+        "name": "Custom voice",
+        "note": "Reply text is sent to your own voice server.",
+        "saveFailed": "Failed to save the voice. Try again.",
+        "saved": "Voice saved.",
+        "sectionLabel": "Custom voice server"
+      },
       "elevenLabs": {
         "idLabel": "Voice ID",
         "idPlaceholder": "Enter voice ID",
@@ -1377,6 +1385,8 @@ export default interface Resources {
         "browserGenerateFailed": "Failed to generate browser speech for this response.",
         "browserPlayFailed": "Failed to play browser speech for this response.",
         "browserUnsupported": "Speech synthesis is not supported in this browser.",
+        "customVoiceMissingAnima": "Custom voice TTS requires an Anima context for this response.",
+        "customVoiceUnsupported": "Custom voice TTS needs the Web Audio API, which this browser lacks.",
         "elevenLabsClosedEarly": "ElevenLabs realtime TTS closed before playback completed.",
         "elevenLabsConnectionFailed": "ElevenLabs realtime TTS connection failed for this response.",
         "elevenLabsDecodeFailed": "Failed to decode ElevenLabs realtime audio.",
@@ -7512,6 +7522,10 @@ export default interface Resources {
           "unsupported": "Speech synthesis is not supported in this browser."
         },
         "browserOnly": "{{provider}} can only run in a browser context.",
+        "customVoice": {
+          "description": "Speech from your own voice server, streamed by the backend. Reply text is sent to it.",
+          "label": "Custom voice"
+        },
         "elevenLabs": {
           "description": "Realtime ElevenLabs speech with Eleven v4 Turbo."
         },

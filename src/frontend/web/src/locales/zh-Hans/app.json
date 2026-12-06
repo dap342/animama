@@ -179,6 +179,8 @@
       "browserGenerateFailed": "无法为此回复生成浏览器语音。",
       "browserPlayFailed": "无法为此回复播放浏览器语音。",
       "browserUnsupported": "此浏览器不支持语音合成。",
+      "customVoiceMissingAnima": "此回复的自定义语音 TTS 需要 Anima 上下文。",
+      "customVoiceUnsupported": "自定义语音 TTS 需要 Web Audio API，但此浏览器不支持。",
       "elevenLabsClosedEarly": "ElevenLabs 实时 TTS 在播放完成前已关闭。",
       "elevenLabsConnectionFailed": "此回复的 ElevenLabs 实时 TTS 连接失败。",
       "elevenLabsDecodeFailed": "无法解码 ElevenLabs 实时音频。",

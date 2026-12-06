@@ -179,6 +179,8 @@
       "browserGenerateFailed": "Failed to generate browser speech for this response.",
       "browserPlayFailed": "Failed to play browser speech for this response.",
       "browserUnsupported": "Speech synthesis is not supported in this browser.",
+      "customVoiceMissingAnima": "Custom voice TTS requires an Anima context for this response.",
+      "customVoiceUnsupported": "Custom voice TTS needs the Web Audio API, which this browser lacks.",
       "elevenLabsClosedEarly": "ElevenLabs realtime TTS closed before playback completed.",
       "elevenLabsConnectionFailed": "ElevenLabs realtime TTS connection failed for this response.",
       "elevenLabsDecodeFailed": "Failed to decode ElevenLabs realtime audio.",

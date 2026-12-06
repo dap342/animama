@@ -1,5 +1,5 @@
 {
-  "description": "Audio tags in the chat model's speech (#479). Both sides test against this file: the backend's animama.domain.audio_tags (tests/test_audio_tags.py) and product-ui's lib/chat/audio-tags.ts (src/frontend/web/tests/speech/audioTagCases.test.ts). Each side asserts that its own constants equal the vocabulary below and that every case gives the expected text. Neither loads this file at runtime.",
+  "description": "Audio tags in the chat model's speech (#479). Both sides test against this file: the backend's animama.domain.audio_tags (tests/test_audio_tags.py) and product-ui's lib/chat/audio-tags.ts (src/frontend/web/tests/speech/audioTagCases.test.ts). Each side asserts that its own constants equal the vocabulary below and that every case gives the expected text. The custom_tts rows pin the drop-everything policy for the plain-text server provider. Neither loads this file at runtime.",
   "vocabulary": {
     "soundCap": 2,
     "accentPrefix": "accent",
@@ -282,6 +282,9 @@
       ],
       "stripped": [
         "Oh my gosh, that is so funny!"
+      ],
+      "custom_tts": [
+        "Oh my gosh, that is so funny!"
       ]
     },
     {
@@ -296,6 +299,9 @@
         "Oh my gosh, [laughs] that is so funny!"
       ],
       "stripped": [
+        "Oh my gosh, that is so funny!"
+      ],
+      "custom_tts": [
         "Oh my gosh, that is so funny!"
       ]
     },
@@ -312,6 +318,9 @@
       ],
       "stripped": [
         "Fine, you win. Heh."
+      ],
+      "custom_tts": [
+        "Fine, you win. Heh."
       ]
     },
     {
@@ -326,6 +335,9 @@
         "Wow [laughs] okay"
       ],
       "stripped": [
+        "Wow okay"
+      ],
+      "custom_tts": [
         "Wow okay"
       ]
     },
@@ -342,6 +354,9 @@
       ],
       "stripped": [
         "Well... okay."
+      ],
+      "custom_tts": [
+        "Well... okay."
       ]
     },
     {
@@ -357,6 +372,9 @@
       ],
       "stripped": [
         "Hmm maybe."
+      ],
+      "custom_tts": [
+        "Hmm maybe."
       ]
     },
     {
@@ -371,6 +389,9 @@
         "[whispers] It's a secret. [laughs] [gasps] Oh!"
       ],
       "stripped": [
+        "It's a secret. Oh!"
+      ],
+      "custom_tts": [
         "It's a secret. Oh!"
       ]
     },
@@ -395,6 +416,11 @@
         "One.",
         "Two.",
         "Three."
+      ],
+      "custom_tts": [
+        "One.",
+        "Two.",
+        "Three."
       ]
     },
     {
@@ -409,6 +435,9 @@
         "[excited] We won! [applause]"
       ],
       "stripped": [
+        "We won!"
+      ],
+      "custom_tts": [
         "We won!"
       ]
     },
@@ -425,6 +454,9 @@
       ],
       "stripped": [
         "Excuse me. Who? Sorry."
+      ],
+      "custom_tts": [
+        "Excuse me. Who? Sorry."
       ]
     },
     {
@@ -439,6 +471,9 @@
         "[happy] A. [sad] B. [angry] C."
       ],
       "stripped": [
+        "A. B. C."
+      ],
+      "custom_tts": [
         "A. B. C."
       ]
     },
@@ -455,6 +490,9 @@
       ],
       "stripped": [
         "Come closer."
+      ],
+      "custom_tts": [
+        "Come closer."
       ]
     },
     {
@@ -469,6 +507,9 @@
         "[softly] Good night."
       ],
       "stripped": [
+        "Good night."
+      ],
+      "custom_tts": [
         "Good night."
       ]
     },
@@ -485,6 +526,9 @@
       ],
       "stripped": [
         "Cheerio. Bonjour."
+      ],
+      "custom_tts": [
+        "Cheerio. Bonjour."
       ]
     },
     {
@@ -500,6 +544,9 @@
       ],
       "stripped": [
         "Is x < 5 and y > 3?"
+      ],
+      "custom_tts": [
+        "Is x 5 and y 3?"
       ]
     },
     {
@@ -515,6 +562,9 @@
       ],
       "stripped": [
         "[see 2] the chart"
+      ],
+      "custom_tts": [
+        "see 2 the chart"
       ]
     },
     {
@@ -530,6 +580,9 @@
       ],
       "stripped": [
         "Read [the guide](https://example.com) first."
+      ],
+      "custom_tts": [
+        "Read the guide(https://example.com) first."
       ]
     },
     {
@@ -545,6 +598,9 @@
       ],
       "stripped": [
         "[laughing so hard that I can barely breathe and my sides really hurt now] okay"
+      ],
+      "custom_tts": [
+        "laughing so hard that I can barely breathe and my sides really hurt now okay"
       ]
     },
     {
@@ -559,6 +615,9 @@
         "Oh [excited], okay [applause]."
       ],
       "stripped": [
+        "Oh, okay."
+      ],
+      "custom_tts": [
         "Oh, okay."
       ]
     },
@@ -575,6 +634,9 @@
       ],
       "stripped": [
         ""
+      ],
+      "custom_tts": [
+        ""
       ]
     },
     {
@@ -589,6 +651,9 @@
         "本当に？[laughs] すごい！"
       ],
       "stripped": [
+        "本当に？ すごい！"
+      ],
+      "custom_tts": [
         "本当に？ すごい！"
       ]
     },
@@ -609,6 +674,10 @@
       "stripped": [
         "(aside) Hi",
         "](x) Hi"
+      ],
+      "custom_tts": [
+        "(aside) Hi",
+        "(x) Hi"
       ]
     },
     {
@@ -623,6 +692,9 @@
         "すごい[laughs]！[applause]。"
       ],
       "stripped": [
+        "すごい！。"
+      ],
+      "custom_tts": [
         "すごい！。"
       ]
     }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 
 import { createLogger } from "@/lib/logger";
 import { emitSpeechPcm } from "@/lib/speech/speech-pcm-tap";
+import type { SpeechPcmProvider } from "@/lib/speech/speech-pcm-tap";
 
 const FINALIZED_SAMPLE_RATE = 24000;
 const FIRST_BUFFER_START_LEAD_SEC = 0.08;
@@ -9,8 +10,9 @@ const NEXT_BUFFER_START_LEAD_SEC = 0.02;
 
 type AudioEndedReason = "natural" | "error";
 
-// Plays the PCM a finalized provider (Gemini) pushes over the chat stream; the
-// caller attaches the run's provider to these events.
+// Plays the PCM a finalized provider (Gemini or the custom voice server)
+// pushes over the chat stream; the caller attaches the run's provider to
+// these events.
 type UseFinalizedTtsRuntimeOptions = {
   onAudioStarted?: (event: {
     runId: string;
@@ -28,6 +30,8 @@ type UseFinalizedTtsRuntimeOptions = {
 
 type ActiveFinalizedRuntime = {
   runId: string;
+  /** Which finalized provider pushes this run's audio; named in the PCM tap events. */
+  provider: SpeechPcmProvider;
   audioContext: AudioContext | null;
   gainNode: GainNode | null;
   sources: Set<AudioBufferSourceNode>;
@@ -123,9 +127,13 @@ async function createAudioResources(): Promise<{
   return { audioContext, gainNode };
 }
 
-function createRuntime(runId: string): ActiveFinalizedRuntime {
+function createRuntime(
+  runId: string,
+  provider: SpeechPcmProvider,
+): ActiveFinalizedRuntime {
   return {
     runId,
+    provider,
     audioContext: null,
     gainNode: null,
     sources: new Set(),
@@ -149,6 +157,9 @@ export function useFinalizedTtsRuntime(options: UseFinalizedTtsRuntimeOptions) {
   const loggerRef = useRef(createLogger("FinalizedTTSRuntime"));
   const activeRuntimeRef = useRef<ActiveFinalizedRuntime | null>(null);
   const volumeRef = useRef(clampAudioBufferGain(1));
+  // The provider of the run being prepared; a later call without one (a
+  // chunk, a finish or a failure) reuses the runtime it named.
+  const lastProviderRef = useRef<SpeechPcmProvider>("gemini");
 
   const emitDurationResolved = useCallback(
     (runtime: ActiveFinalizedRuntime) => {
@@ -309,14 +320,14 @@ export function useFinalizedTtsRuntime(options: UseFinalizedTtsRuntimeOptions) {
           runtime.totalSamples += gapSamples;
           emitSpeechPcm({
             runId: runtime.runId,
-            provider: "gemini",
+            provider: runtime.provider,
             sampleRate: FINALIZED_SAMPLE_RATE,
             pcm: new Float32Array(gapSamples),
           });
         }
         emitSpeechPcm({
           runId: runtime.runId,
-          provider: "gemini",
+          provider: runtime.provider,
           sampleRate: FINALIZED_SAMPLE_RATE,
           pcm,
           ...(partText ? { partText } : {}),
@@ -385,7 +396,10 @@ export function useFinalizedTtsRuntime(options: UseFinalizedTtsRuntimeOptions) {
   );
 
   const ensureRuntime = useCallback(
-    (runId: string): ActiveFinalizedRuntime | null => {
+    (
+      runId: string,
+      provider?: SpeechPcmProvider,
+    ): ActiveFinalizedRuntime | null => {
       if (!runId) return null;
       const current = activeRuntimeRef.current;
       if (current?.runId === runId && !current.closed) {
@@ -394,7 +408,7 @@ export function useFinalizedTtsRuntime(options: UseFinalizedTtsRuntimeOptions) {
       if (current) {
         void closeRuntime(current);
       }
-      const runtime = createRuntime(runId);
+      const runtime = createRuntime(runId, provider ?? lastProviderRef.current);
       activeRuntimeRef.current = runtime;
       return runtime;
     },
@@ -451,8 +465,9 @@ export function useFinalizedTtsRuntime(options: UseFinalizedTtsRuntimeOptions) {
   );
 
   const prepareRun = useCallback(
-    (runId: string) => {
-      const runtime = ensureRuntime(runId);
+    (runId: string, provider: SpeechPcmProvider) => {
+      lastProviderRef.current = provider;
+      const runtime = ensureRuntime(runId, provider);
       if (!runtime || runtime.closed) return;
       void startAudioResources(runtime);
     },
