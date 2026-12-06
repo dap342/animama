@@ -831,6 +831,30 @@ format, lint and mypy stages all green (mypy: 979 files); pytest:
 
 Frontend suites follow below.
 
+### Frontend pre-push evidence (final candidate `d30bd041`, 2026-12-06)
+
+The frontend subtree is byte-identical from the `feat(voice)[p2]` commit
+through the final candidate (`git diff 7ab9b1f1..d30bd041 -- src/frontend` is
+empty — the later commits touch only docs and one backend test), so today's
+full runs on that source are evidence for the candidate: `pnpm check` exit 0,
+`pnpm web:lint` exit 0, `pnpm build` exit 0, the full `pnpm web:test`
+(748 files, 7110 passed; the 32 failures adjudicated environmental above),
+the 853 targeted vitest cases, and the independent review's own reruns.
+Rerun on the final candidate itself: `pnpm prettier:check` clean (covers the
+docs edits too) and `pnpm i18n:check` clean.
+
+**Unperformed:** the product-ui browser lifecycle suite
+(`node --test tests/*.test.mjs` in `packages/product-ui`) needs Playwright's
+Chromium build, and this machine cannot fetch it: the official CDN stalls
+below usable speeds (two attempts, zero progress over ~40 minutes each), and
+the npmmirror binary mirror has no artifact for Playwright 1.58's
+Chrome-for-Testing layout (404). Recorded as a machine network limit; the
+suite is not part of `pnpm verify` or `make check-test`, and the product-ui
+sources it exercises are covered by the targeted vitest suites above.
+
+`pnpm e2e:test` browser journeys: not run (no content-package or import
+changes), per the plan.
+
 ## Validation and acceptance
 
 | Spec criterion | Evidence | Phase |
