@@ -51,6 +51,8 @@ Runtime guides:
 - `runtime/elevenlabs-tts.md` (ElevenLabs realtime TTS with Eleven v4 Turbo)
 - `runtime/gemini-tts.md` (Gemini cloud voice: availability, key, settings,
   errors and Google's terms)
+- `runtime/custom-tts.md` (the operator's own voice server: availability,
+  environment configuration, settings, errors and the privacy note)
 - `runtime/sound.md`
 - `runtime/avatar-animation.md`
 - `runtime/vrm-optimization.md`: shrinking the VRMs Animama ships without changing them.

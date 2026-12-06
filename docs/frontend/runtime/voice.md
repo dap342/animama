@@ -179,6 +179,7 @@ that engine. Lease failures are logged and never stop dictation.
 | `pocket_tts` | local worker/worklet runtime | primary voice UX       | detailed below; preferred for avatar sync                                                                                            |
 | `elevenlabs` | ElevenLabs WS                | streamed speech output | realtime Eleven v4 Turbo streams text chunks over the Text to Dialogue socket                                                        |
 | `gemini`     | Gemini via `chat:sse`        | streamed speech output | offered only with the `gemini_tts` capability; plays backend-pushed sentence audio                                                   |
+| `custom_tts` | operator's server via `chat:sse` | streamed speech output | offered only with the `custom_tts` capability; plays backend-pushed sentence audio; reply text leaves the machine to the operator's server |
 
 ## Core Concepts and IDs
 
@@ -1110,6 +1111,17 @@ request per sentence, and plays through the finalized server-audio runtime.
 A `tts.error` ends that reply's speech with the "Text-to-speech unavailable"
 notice; there is no Pocket fallback. See [Gemini TTS](gemini-tts.md) for
 availability, the key, settings, error codes and Google's terms.
+
+### Custom voice server TTS
+
+The `custom_tts` provider plays audio the operator's own speech server
+synthesizes; the backend pushes it exactly like Gemini's, one request per
+sentence, through the same finalized server-audio runtime. A `tts.error` ends
+that reply's speech with the "Text-to-speech unavailable" notice; there is no
+fallback voice. It is offered only with the `custom_tts` capability, which the
+operator's environment configuration alone turns on. See
+[Custom voice TTS](custom-tts.md) for availability, settings, error codes and
+the privacy note.
 
 ### Pocket TTS (detailed)
 

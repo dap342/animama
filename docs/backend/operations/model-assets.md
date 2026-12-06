@@ -14,6 +14,11 @@ needed. The SenseVoice-Small sets
 for Japanese, Korean and Chinese use the same store and commands; see
 [SenseVoice multilingual sets](#sensevoice-multilingual-sets).
 
+The operator's custom voice server (`custom_tts`) is not a model asset:
+nothing about it is downloaded, staged or verified here. It is server
+environment configuration pointing at a speech server the operator runs; see
+[Voice and speech](../integrations/voice-and-speech.md#custom-voice-server-tts).
+
 ## Acquire once, verify offline
 
 From the repository root, with Python 3.11 or newer:

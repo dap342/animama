@@ -279,6 +279,141 @@ asks the local route `GET /v1/gemini/voices/{voice}/sample`
   again. Plays of the same file share one request, which a stopped play does
   not cancel, so a sample is billed once.
 
+## Custom voice server TTS
+
+The `custom_tts` provider speaks an Anima's replies through **the operator's
+own speech server**: any HTTP service the operator runs and Animama can reach,
+typically a self-hosted GPU (for example a finetuned voice model served from a
+notebook behind a tunnel). Animama ships no model and no server; it only
+documents the contract below, so any implementation that satisfies it works.
+It is offered only by the local composition, which supplies
+`ChatTurnServices.custom_speech` (`LocalCustomTtsSpeech` in
+`server/custom_tts_service.py`) and reports the `custom_tts` runtime capability
+(`CustomTtsCapability` in `app/contracts/custom_tts.py`): the configured voice
+ids and the default voice. Where `custom_speech` is `None`, a `custom_tts`
+request gets no speech frames. Browser playback, settings and the privacy note
+are in [Custom voice TTS](../../frontend/runtime/custom-tts.md).
+
+### Configuration
+
+The provider is configured entirely through the server environment (Compose
+forwards each to `animama-server`); nothing is editable at runtime:
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `ANIMAMA_CUSTOM_TTS_URL` | Server base URL; https required, http only on a loopback host, no query or fragment | unset (off) |
+| `ANIMAMA_CUSTOM_TTS_TOKEN` | Bearer token sent to the server; keep it in the owner-only secrets file | unset (off) |
+| `ANIMAMA_CUSTOM_TTS_VOICES` | CSV of the voice ids the server serves, in order | unset (off) |
+| `ANIMAMA_CUSTOM_TTS_DEFAULT_VOICE` | Default voice; must name a listed voice, else the first | first voice |
+| `ANIMAMA_CUSTOM_TTS_TIMEOUT_SECONDS` | Per-request timeout | 60 |
+| `ANIMAMA_CUSTOM_TTS_MAX_IN_FLIGHT` | Synthesis requests in flight per process | 2 |
+
+The capability is reported — and the frontend offers the provider — only when
+URL, token and a non-empty voice list are all set. The URL must be `https`,
+except `http` on `localhost`, `127.0.0.1` or `::1` for local testing; a query
+or fragment is refused, because it would corrupt the request path. A path
+prefix is kept, so a tunnel like `https://host/prefix` works.
+
+### HTTP contract
+
+One request per speech batch, over the configured origin:
+
+- `POST /v1/tts` — headers `Authorization: Bearer <token>`,
+  `Accept: audio/wav`; body `{"text": string, "voice": string,
+  "language_code": string|null}` (`text` is at most 2000 characters;
+  `language_code` is the conversation's ISO 639-1 as a hint). A synthesis is a
+  `200` with a `audio/wav` body: **mono, 16-bit, 24 kHz**. Errors answer any
+  non-200: `401` (token refused), `404` (unknown voice), `503` (loading or
+  busy), `504`/timeout. Animama validates the WAV and refuses anything else.
+- `GET /health` — the same bearer token; answers
+  `{"ok": true, "voices": ["..."]}`. Animama never requires it at runtime (the
+  voice list comes from the environment), but a server should provide it for
+  the operator's own checks.
+
+A minimal reference server for local testing (no GPU; speaks a tone), matching
+the contract exactly:
+
+```python
+import io
+import math
+import struct
+import wave
+
+from fastapi import FastAPI, HTTPException, Request, Response
+
+TOKEN = "dev-token"  # any string; send the same one as ANIMAMA_CUSTOM_TTS_TOKEN
+VOICES = ["ganyu", "aino"]
+
+app = FastAPI()
+
+
+def _bearer(request: Request) -> None:
+    if request.headers.get("Authorization") != f"Bearer {TOKEN}":
+        raise HTTPException(status_code=401)
+
+
+def _wav(seconds: float, frequency: int) -> bytes:
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as writer:
+        writer.setnchannels(1)
+        writer.setsampwidth(2)
+        writer.setframerate(24000)
+        for sample in range(int(seconds * 24000)):
+            writer.writeframes(struct.pack("<h", int(12000 * math.sin(sample / frequency))))
+    return buffer.getvalue()
+
+
+@app.get("/health")
+def health() -> dict:
+    return {"ok": True, "voices": VOICES}
+
+
+@app.post("/v1/tts")
+def tts(request: Request, body: dict) -> Response:
+    _bearer(request)
+    if body.get("voice") not in VOICES:
+        raise HTTPException(status_code=404)
+    text = str(body.get("text") or "")
+    if not text or len(text) > 2000:
+        raise HTTPException(status_code=422)
+    return Response(content=_wav(max(0.2, min(2.0, len(text) / 40)), 54), media_type="audio/wav")
+```
+
+Run it with `ANIMAMA_CUSTOM_TTS_URL=http://127.0.0.1:8001
+ANIMAMA_CUSTOM_TTS_TOKEN=dev-token ANIMAMA_CUSTOM_TTS_VOICES=ganyu,aino`
+pointed at the backend, and chat to hear the tone.
+
+### Behavior
+
+A chat request selects the provider with `dispatch_options.tts`
+`{enabled: true, provider: "custom_tts", finalized_chunking: "sentence"}`; it
+takes no `model_id`, and one that belongs to another provider is rejected. The
+provider uses the [finalized flow](#finalized-tts) exactly like Gemini: each
+sentence batch is one request, the voice is the Anima's
+`speech.custom_tts.voice` resolved once per run (an unknown or missing name
+falls back to the configured default), and the answer's PCM is sliced into
+`pcm_24000` `tts.audio` frames of 0.2 s (the last of a batch may be shorter).
+Frames carry `provider: "custom_tts"` and the fixed `model_id: "custom"`.
+Speech tags are dropped from the text sent to the server (a plain-text speech
+model reads them as words), and the reply's prompt asks for none.
+
+The client (`adapters/voice/custom_tts_client.py`) makes exactly one attempt
+per batch — no retries, the repository's provider policy — never follows a
+redirect, refuses one to another origin outright, and caps the response at
+16 MB. A failure emits one `tts.error` and no `tts.done`; the reply text and
+`run.completed` still arrive. The codes are `custom_tts_not_configured` (the
+environment is incomplete; the text names the three variables to set),
+`custom_tts_stream_setup_failed` and `custom_tts_stream_failed`. Every
+browser-facing text names at most an HTTP status, never the request text, the
+token or the URL; a disallowed base URL names its rule. The token stays in the
+server environment and never reaches the browser, the capability response, or
+the logs.
+
+This provider is not a [model asset](../operations/model-assets.md): nothing
+is downloaded or verified offline, and the server is the operator's to run,
+secure and keep alive. An unavailable server means no audio for that reply,
+with no fallback voice.
+
 ## Client-side speech recognition
 
 The frontend and desktop use client-side offline STT (Parakeet for English,

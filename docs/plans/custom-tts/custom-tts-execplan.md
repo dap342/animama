@@ -60,7 +60,8 @@ Ownership and boundaries:
 - [x] Phase 2: generated client, frontend wiring, settings UI and i18n.
       Done 2026-12-05; checks recorded below; review passed 2026-12-06
       (no required findings; F1 and F2 fixed, F3 rejected; recheck passed).
-- [ ] Phase 3: documentation.
+- [x] Phase 3: documentation. Done 2026-12-05; a light docs-only phase,
+      covered by the final integration review instead of its own review.
 - [ ] Final integration review.
 
 ## Surprises & Discoveries
@@ -656,6 +657,35 @@ Requirements: every acceptance criterion's evidence.
 Checks: docs review (docs-sync tier).
 
 Completion: docs reviewed; no blocker.
+
+Phase record: same working tree as Phase 2; a docs-only light phase, reviewed
+by the final integration review instead of a dedicated review round.
+
+Results (2026-12-05):
+
+- `voice-and-speech.md` gains "Custom voice server TTS": composition and
+  gating, the six environment variables in a table, the full HTTP contract
+  (`POST /v1/tts` and `GET /health`) and a minimal FastAPI reference server
+  that speaks a tone over loopback, matching the contract exactly (a 422 for
+  empty or over-long text, 401/404 elsewhere); behavior (finalized flow, one
+  attempt, redirects refused, status-only errors, frame details, tag dropping)
+  and the not-a-model-asset pointer.
+- `docs/frontend/runtime/custom-tts.md` (mirrors `gemini-tts.md`): the privacy
+  note up front (reply text leaves the machine; opt-in, off by default),
+  availability, the runtime model, avatar timing, settings, the error-code
+  table and an operations section. Indexed in `docs/frontend/README.md`.
+- `voice.md`: the provider joins the TTS provider matrix and gets its own
+  short section beside Gemini's.
+- `model-assets.md`: the intro notes the provider is operator configuration,
+  not a model asset, and links the contract.
+
+Addendum (2026-12-06): E2E preparation exposed an arity bug in the documented
+reference server — `_wav(seconds, frequency)` was called with one argument,
+so every real synthesis raised `TypeError`. Fixed in the doc (the call now
+passes the tone frequency, 54 samples ≈ 444 Hz) and the server verified
+executable offline with FastAPI's TestClient: `POST /v1/tts` answers 200 with
+a contract-shaped WAV (mono, 16-bit, 24 kHz), 401 on a wrong token, 404 on an
+unknown voice, `GET /health` answers the voice list.
 
 ## Final integration review
 
