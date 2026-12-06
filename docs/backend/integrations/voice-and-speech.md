@@ -320,8 +320,12 @@ One request per speech batch, over the configured origin:
 
 - `POST /v1/tts` — headers `Authorization: Bearer <token>`,
   `Accept: audio/wav`; body `{"text": string, "voice": string,
-  "language_code": string|null}` (`text` is at most 2000 characters;
-  `language_code` is the conversation's ISO 639-1 as a hint). A synthesis is a
+  "language_code": string|null}` (`text` must not be empty; a conforming
+  server may refuse text over 2000 characters with a `422` — Animama sends
+  one sentence batch per request, but a single long unpunctuated sentence can
+  still exceed it, and Animama reports such a refusal as that reply's
+  synthesis failure with the reply itself unaffected; `language_code` is the
+  conversation's ISO 639-1 as a hint). A synthesis is a
   `200` with a `audio/wav` body: **mono, 16-bit, 24 kHz**. Errors answer any
   non-200: `401` (token refused), `404` (unknown voice), `503` (loading or
   busy), `504`/timeout. Animama validates the WAV and refuses anything else.
@@ -364,7 +368,8 @@ def _wav(seconds: float, frequency: int) -> bytes:
 
 
 @app.get("/health")
-def health() -> dict:
+def health(request: Request) -> dict:
+    _bearer(request)
     return {"ok": True, "voices": VOICES}
 
 

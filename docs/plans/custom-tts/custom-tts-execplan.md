@@ -59,10 +59,17 @@ Ownership and boundaries:
       `cba9ce45`.
 - [x] Phase 2: generated client, frontend wiring, settings UI and i18n.
       Done 2026-12-05; checks recorded below; review passed 2026-12-06
-      (no required findings; F1 and F2 fixed, F3 rejected; recheck passed).
+      (no required findings; F1 and F2 fixed, F3 rejected; recheck passed);
+      commit `7ab9b1f1`.
 - [x] Phase 3: documentation. Done 2026-12-05; a light docs-only phase,
-      covered by the final integration review instead of its own review.
-- [ ] Final integration review.
+      covered by the final integration review instead of its own review;
+      commit `6428c35c`.
+- [x] Final integration review. Passed 2026-12-06: pass on the code
+      integration (no required code findings); the required docs finding and
+      two optional ones fixed in repair round 1, verified by the coordinator
+      under the trivial-repair rule; manual E2E passed on the task stack
+      (recorded below). Remaining: the full pre-push suite on the final
+      candidate, and the owner listening check at publication.
 
 ## Surprises & Discoveries
 
@@ -682,10 +689,10 @@ Results (2026-12-05):
 Addendum (2026-12-06): E2E preparation exposed an arity bug in the documented
 reference server — `_wav(seconds, frequency)` was called with one argument,
 so every real synthesis raised `TypeError`. Fixed in the doc (the call now
-passes the tone frequency, 54 samples ≈ 444 Hz) and the server verified
-executable offline with FastAPI's TestClient: `POST /v1/tts` answers 200 with
-a contract-shaped WAV (mono, 16-bit, 24 kHz), 401 on a wrong token, 404 on an
-unknown voice, `GET /health` answers the voice list.
+passes the tone frequency, 54 samples per radian ≈ 71 Hz) and the server
+verified executable offline with FastAPI's TestClient: `POST /v1/tts` answers
+200 with a contract-shaped WAV (mono, 16-bit, 24 kHz), 401 on a wrong token,
+404 on an unknown voice, `GET /health` answers the voice list.
 
 ## Final integration review
 
@@ -698,6 +705,103 @@ never importing `server/`). Reuse still-valid phase evidence.
 
 Then the full pre-push suite once on the final candidate through
 `heavy-slot.py`, with the frontend suites after any frontend change.
+
+### Final Integration Review Results (2026-12-06)
+
+Independent reviewer over `git diff c9a7b2d3..HEAD` (all three phase
+commits) plus the plan-records-only working-tree edit. **Verdict: pass on the
+code integration — no required code findings.** Verified in depth: the frame
+contract per provider (spec-carried provider/model id/`part_text`, 9600-byte
+slicing, no residual hard-coded `"gemini"` in the emission paths, frontend
+provider threading with no stale-provider window); capability gating from
+settings through the generated SDK to all four offer sites, explicit-only
+resolution, and the unconfigured 503 path pinned by route tests; Gemini and
+ElevenLabs regressions (golden SSE suite rerun by the reviewer: 49 passed
+including the 7 golden cases; Gemini spec fields reproduce the old constants
+verbatim; ElevenLabs untouched and still the only realtime path); failure
+isolation (one status-only `tts.error`, per-run skip set, `run.completed`
+kept); token/URL secrecy end to end (no credential in capability JSON,
+frames, error texts or log records; the only free-text log extra is the
+static invalid-URL reason; redirects refused before the client cache is
+touched); layering (0 forbidden edges, TS↔Python tag parity proven through
+the shared fixture, `openapi-ts:check` current). The Phase 3 docs were
+reviewed as that phase's review of record: all five docs pass against the
+committed code except the findings below.
+
+- **INT-R1-F1 (required, docs):** the documented reference server's
+  `/health` never checked the bearer token, contradicting the contract
+  bullet above it and the "matches the contract exactly" claim; anyone
+  copying the template would ship an unauthenticated health route leaking
+  the voice list.
+- **INT-R1-F2 (optional, docs):** the contract presented "text is at most
+  2000 characters" as a guarantee of what Animama sends, but nothing enforces
+  it — a single long unpunctuated sentence can exceed it and a conforming
+  server answers 422, surfacing as a synthesis failure the docs never
+  explained.
+- **INT-R1-F3 (optional, plan record):** the Phase 3 addendum's tone
+  frequency figure was wrong (54 samples per radian at 24 kHz is ≈71 Hz, not
+  444).
+
+#### Final Integration Review Revisions (repair round 1)
+
+All three accepted. The first is a one-line docs fix whose verification the
+coordinator reran itself (trivial-repair rule: the offline TestClient check
+of the embedded server), so no reviewer recheck round is spent.
+
+- **F1 (fixed):** `health()` in the reference server now takes the request
+  and calls `_bearer(request)`. Verified offline: `/health` answers 401
+  with no token and with a wrong token, 200 with the right one;
+  `POST /v1/tts` unchanged (200 contract WAV, 401 without token, 422 for
+  over-long text). The fixed server is also redeployed in the running task
+  stack's backend container, where it answers the same.
+- **F2 (fixed):** the contract bullet now states the server may refuse text
+  over 2000 characters with a 422, that Animama sends one sentence batch per
+  request but a long unpunctuated sentence can still exceed it, and that such
+  a refusal is that reply's synthesis failure with the reply itself
+  unaffected. Truncating spoken text silently or splitting mid-sentence were
+  rejected as worse behavior than the already-isolated, honest failure.
+- **F3 (fixed):** the addendum now says "54 samples per radian ≈ 71 Hz".
+
+### Manual E2E (gate, 2026-12-06)
+
+Task stack `customtts` (base port 8200, project `animama-customtts`,
+application at `http://animama-customtts.localhost:8200`), built from the
+committed tree at `6428c35c`, with the reference server running inside the
+backend container's own network namespace (`docker cp` + `exec -d uvicorn` on
+`127.0.0.1:8001`, reached exactly through the loopback-only URL the client
+validates), `ANIMAMA_LLM_SKIP=1` (deterministic `MockModelClient` replies, no
+API keys), the token in the owner-only secrets file and the rest in the
+worktree `.env`, both selected through `COMPOSE_ENV_FILES`.
+
+- **Capability and offers:** `/v1/runtime-capabilities` reports
+  `custom_tts {voices: ["ganyu", "aino"], default_voice: "ganyu"}` and no
+  credential. App Settings → Voice lists the provider beside PocketTTS,
+  ElevenLabs and Gemini; selecting it saves the default preference. The
+  setup wizard's voice step offers only PocketTTS and ElevenLabs — the
+  provider is correctly absent from setup.
+- **Per-Anima voice:** Behavior → Voices shows the inherited "Custom voice
+  (app)" provider, the server-voice select lists exactly the configured
+  voices, and choosing `aino` saves (`speech.custom_tts.voice`) with the
+  "Voice saved." notice and the privacy line under it.
+- **Spoken reply:** with the voice chosen, a chat turn flows end to end —
+  the backend POSTs the sentence batch (reference-server log: `POST /v1/tts
+  200 OK`), and the browser's own PCM tap (installed for the check through a
+  dynamic import of `speech-pcm-tap`) captures seven chunks, all
+  `provider: "custom_tts"` at 24000 Hz: the first carries the reply text as
+  `partText` for lip-sync, then 4800-sample (0.2 s) frames with a 1200-sample
+  tail — the exact `FINALIZED_TTS_PCM_FRAME_BYTES` slicing of the reference
+  WAV's 1.175 s. No error notice appears.
+- **Failure isolation:** with the reference server stopped, the next turn
+  still streams its reply text and `run.completed`; the "Text-to-speech
+  unavailable" notice shows the backend's status-only reason ("The custom
+  voice server request failed."), the PCM tap records zero events, and no
+  fallback voice plays (no Pocket events either).
+- **Secrecy in the running system:** zero occurrences of the token anywhere
+  in the backend container logs after all turns.
+
+Not performed here, by design: the owner's real listening check with their
+own server (publication gate); `pnpm e2e:test` browser journeys (no content
+or import changes).
 
 ## Validation and acceptance
 
