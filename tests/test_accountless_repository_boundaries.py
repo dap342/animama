@@ -151,12 +151,15 @@ def test_python_route_tests_do_not_restore_header_authentication_fixtures() -> N
     # live-credential tests assert which synthetic upstream key each request
     # sends; ChatGPT plan tests assert which synthetic access token each
     # request to OpenAI carries and that error text quoting it is redacted,
-    # and the generation probe's tests assert the same for the probe's
-    # requests. None of them calls local routes with it.
+    # the generation probe's tests assert the same for the probe's
+    # requests, and custom voice server tests assert which synthetic bearer
+    # token each outbound synthesis request to the operator's speech server
+    # carries. None of them calls local routes with it.
     credential_rejection_tests = {
         "test_chatgpt_plan_background.py",
         "test_chatgpt_plan_client.py",
         "test_chatgpt_plan_models.py",
+        "test_custom_tts.py",
         "test_generation_probe.py",
         "test_key_redirects.py",
         "test_live_credentials.py",

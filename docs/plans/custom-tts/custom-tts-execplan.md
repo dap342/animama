@@ -803,6 +803,34 @@ Not performed here, by design: the owner's real listening check with their
 own server (publication gate); `pnpm e2e:test` browser journeys (no content
 or import changes).
 
+### Full pre-push run (2026-12-06, candidate `f4035d6c`)
+
+`python3 scripts/heavy-slot.py -- make check-test` (audit-typed-content,
+format-check, lint, mypy, full pytest with 2 xdist workers): the audit,
+format, lint and mypy stages all green (mypy: 979 files); pytest:
+**6703 passed, 29 skipped, 3 failed** in 18:11.
+
+- **One failure was this change's** (found by the boundary suite, working as
+  intended): `test_accountless_repository_boundaries` flagged
+  `test_custom_tts.py` for its synthetic `Bearer {TOKEN}` assertion — the
+  check keeps route tests from restoring header-authentication fixtures, and
+  the file was not in its documented allowlist. The assertion is the same
+  class the list already documents ("assert which synthetic credential each
+  outbound request carries"): the token goes to the operator's speech server,
+  never to a local route. Fixed by adding the file to the allowlist with its
+  docstring sentence (`tests/test_accountless_repository_boundaries.py`);
+  the suite then passes 8/8, and ruff, format and mypy stay green.
+- **Two failures are environmental, verified against the clean base tree**
+  (`c9a7b2d3` in a throwaway worktree, same venv from the uv cache): the
+  synthetic-docs PDF renderer finds no installed system font covering the
+  fixture's codepoints (this machine lacks the CJK font CI installs), and
+  the benchmark judge's SIGTERM test fails at the same assertion — both
+  reproduce identically without this change and are recorded as machine
+  limits, not findings of this task, per the repo's flaky/environmental
+  policy.
+
+Frontend suites follow below.
+
 ## Validation and acceptance
 
 | Spec criterion | Evidence | Phase |
