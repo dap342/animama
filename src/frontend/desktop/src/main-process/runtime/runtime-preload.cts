@@ -1,5 +1,8 @@
 import { ipcRenderer, type IpcRendererEvent } from "electron";
 import type {
+  AudiocppServerBridge,
+  AudiocppServerStatus,
+  AudiocppSetupBridge,
   CredentialsBridge,
   FeaturePacksBridge,
   LocaleBridge,
@@ -121,5 +124,47 @@ export function createLoginItemBridge(): LoginItemBridge {
     status: () => ipcRenderer.invoke("animama:login-item:status"),
     setEnabled: (enabled) =>
       ipcRenderer.invoke("animama:login-item:set", enabled),
+  };
+}
+/** Make an audio.cpp config (D22): fixed channels; no method takes a path. */
+export function createAudiocppSetupBridge(): AudiocppSetupBridge {
+  return {
+    status: () => ipcRenderer.invoke("animama:audiocpp-setup:status"),
+    chooseFolder: () =>
+      ipcRenderer.invoke("animama:audiocpp-setup:choose-folder"),
+    writeConfig: (request) =>
+      ipcRenderer.invoke("animama:audiocpp-setup:write-config", request),
+    installVoices: (request) =>
+      ipcRenderer.invoke("animama:audiocpp-setup:install-voices", request),
+  };
+}
+/** Run the owner's audio.cpp server (D23): fixed channels; no method takes a path. */
+export function createAudiocppServerBridge(): AudiocppServerBridge {
+  return {
+    status: () => ipcRenderer.invoke("animama:audiocpp-server:status"),
+    chooseProgram: () =>
+      ipcRenderer.invoke("animama:audiocpp-server:choose-program"),
+    chooseModels: () =>
+      ipcRenderer.invoke("animama:audiocpp-server:choose-models"),
+    scan: () => ipcRenderer.invoke("animama:audiocpp-server:scan"),
+    installVoices: (request) =>
+      ipcRenderer.invoke("animama:audiocpp-server:install-voices", request),
+    start: (request) =>
+      ipcRenderer.invoke("animama:audiocpp-server:start", request),
+    stop: () => ipcRenderer.invoke("animama:audiocpp-server:stop"),
+    setAutostart: (enabled) =>
+      ipcRenderer.invoke("animama:audiocpp-server:set-autostart", enabled),
+    onStatus: (callback) => {
+      const listener = (
+        _event: IpcRendererEvent,
+        status: AudiocppServerStatus,
+      ) => callback(status);
+      ipcRenderer.on("animama:audiocpp-server:status-changed", listener);
+      return () =>
+        ipcRenderer.removeListener(
+          "animama:audiocpp-server:status-changed",
+          listener,
+        );
+    },
   };
 }

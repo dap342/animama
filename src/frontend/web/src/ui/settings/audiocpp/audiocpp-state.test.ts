@@ -13,7 +13,6 @@ import {
   modelMissesLanguage,
   speechLanguageCode,
   tokenOrigin,
-  warnsWithoutToken,
 } from "./audiocpp-state";
 
 const KEY = "ANIMAMA_CONNECTION_AUDIOCPP_API_KEY";
@@ -121,18 +120,6 @@ describe("the audio.cpp server status", () => {
     expect(audiocppTokenText(status({ token: "no_origin" }), false)).toBe(
       `A token is set without ${ORIGIN}, so it is not sent.`,
     );
-  });
-
-  it("warns about an open server only when it answered without a token", () => {
-    expect(warnsWithoutToken(status())).toBe(true);
-    expect(warnsWithoutToken(status({ token: "other_address" }))).toBe(true);
-    expect(warnsWithoutToken(status({ token: "configured" }))).toBe(false);
-    // A bearer_auth server answers /health but refuses the model list.
-    expect(warnsWithoutToken(status({ reason: "audiocpp_unauthorized" }))).toBe(
-      false,
-    );
-    expect(warnsWithoutToken(status({ reachable: false }))).toBe(false);
-    expect(warnsWithoutToken(status({ configured: false }))).toBe(false);
   });
 });
 

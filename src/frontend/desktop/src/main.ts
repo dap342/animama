@@ -4,6 +4,7 @@ import "./main-process/security/debugging-guard.js";
 import {
   app,
   BrowserWindow,
+  dialog,
   nativeImage,
   safeStorage,
   session,
@@ -58,6 +59,18 @@ import {
   reloadRecoveryWindow,
 } from "./main-process/runtime/recovery.js";
 import { RuntimeSupervisor } from "./main-process/runtime/supervisor.js";
+import { AudiocppSetup } from "./main-process/audiocpp/setup.js";
+import {
+  AUDIOCPP_TOKEN_CONNECTION,
+  AudiocppServer,
+} from "./main-process/audiocpp/server.js";
+import {
+  baseChildEnvironment,
+  spawnService,
+} from "./main-process/runtime/processes.js";
+import { assertLoopbackPortAvailable } from "./main-process/runtime/ports.js";
+import { validateCredentialChanges } from "./main-process/runtime/vault.js";
+import { execFile } from "node:child_process";
 import { awaitDurableEncryptionKey } from "./main-process/runtime/vault.js";
 import {
   closeProductSession,
@@ -70,6 +83,7 @@ import type {
   MenuCommand,
   RuntimeStatus,
 } from "../../shared/desktop-runtime.js";
+import { credentialTarget } from "../../shared/desktop-runtime.js";
 import { readBoundedJson } from "./main-process/feature-packs/catalog.js";
 import { DesktopUpdateController } from "./main-process/updates/controller.js";
 import {
@@ -418,6 +432,13 @@ else {
     writeLog("info", `Runtime ${status.state}${detail ? `: ${detail}` : ""}`);
     if (status.state === "ready") {
       void initializeUpdates();
+      // Start with Animama: once per launch, after the runtime (and its vault) is ready.
+      if (!audiocppRestored) {
+        audiocppRestored = true;
+        void audiocppServer
+          .restoreAtLaunch()
+          .catch(() => writeLog("error", "audiocpp_server_restore_failed"));
+      }
       void showApplication(status.origin).catch((error) =>
         updateStatus({ state: "error", code: runtimeErrorCode(error) }),
       );
@@ -429,6 +450,98 @@ else {
   }
 
   const loginItem = new LoginItem(app);
+  // Make an audio.cpp config (D22): the picker runs here and the folder stays
+  // in main; the embedded runtime's command does the scanning and writing.
+  /** The system's folder picker, titled from the shell catalog. */
+  const pickFolder = async (
+    dialogKey: "audiocppModels" | "audiocppProgram",
+  ): Promise<string | null> => {
+    const options = {
+      title: shellLocale.strings.text(`dialogs.${dialogKey}.title`),
+      buttonLabel: shellLocale.strings.text(`dialogs.${dialogKey}.button`),
+      properties: ["openDirectory", "dontAddToRecent"] as Array<
+        "openDirectory" | "dontAddToRecent"
+      >,
+    };
+    const result = mainWindow
+      ? await dialog.showOpenDialog(mainWindow, options)
+      : await dialog.showOpenDialog(options);
+    return result.canceled ? null : (result.filePaths[0] ?? null);
+  };
+  const audiocppSetup = new AudiocppSetup({
+    platform: process.platform,
+    pickFolder: () => pickFolder("audiocppModels"),
+    run: (operation, folder, options) => {
+      if (!supervisor) throw new RuntimeError("embedded_runtime_unavailable");
+      return supervisor.runAudiocppSetup(operation, folder, options);
+    },
+  });
+  // Run the audio.cpp the owner installed (D23): only while Animama is open,
+  // on loopback, with its output in a log of its own.
+  const audiocppServer = new AudiocppServer({
+    platform: process.platform,
+    settingsFile: join(paths.base, "audiocpp-server.json"),
+    logFile: join(paths.logs, "audiocpp-server.log"),
+    homebrewPrefixes: ["/opt/homebrew", "/usr/local"],
+    pathEnv: process.env.PATH,
+    setup: audiocppSetup,
+    available: () => Boolean(supervisor),
+    pickProgramFolder: () => pickFolder("audiocppProgram"),
+    pickModelsFolder: () => pickFolder("audiocppModels"),
+    probeProgram: (program) =>
+      new Promise((resolve, reject) => {
+        execFile(
+          program,
+          ["--help"],
+          { env: baseChildEnvironment(), timeout: 10_000, maxBuffer: 1 << 20 },
+          (error, stdout, stderr) => {
+            const output = `${stdout}${stderr}`;
+            if (output.includes("audiocpp_server")) resolve(output);
+            // macOS ends a blocked, unsigned binary before it prints anything.
+            else if (error?.signal === "SIGKILL" && output === "")
+              reject(new RuntimeError("audiocpp_program_blocked"));
+            else reject(new RuntimeError("audiocpp_program_invalid"));
+          },
+        );
+      }),
+    spawn: (program, args, env, cwd) =>
+      spawnService(program, args, { ...baseChildEnvironment(), ...env }, cwd),
+    isPortFree: async (port) => {
+      try {
+        await assertLoopbackPortAvailable(port);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    fetch: (input, init) => fetch(input, init),
+    saveToken: async (origin, token) => {
+      if (!supervisor) throw new RuntimeError("embedded_runtime_unavailable");
+      const statuses = await supervisor.changeCredentials(
+        validateCredentialChanges([
+          { connection: AUDIOCPP_TOKEN_CONNECTION, value: token, origin },
+        ]),
+      );
+      // The vault reports a failed save in its status rather than throwing.
+      const stored = statuses.find(
+        (status) => credentialTarget(status) === AUDIOCPP_TOKEN_CONNECTION,
+      );
+      // A failed overwrite keeps an older token configured, with an error.
+      if (!stored?.configured || stored.error)
+        throw new RuntimeError("audiocpp_token_not_stored");
+    },
+    processCommand: (pid) =>
+      new Promise((resolve) => {
+        execFile(
+          "ps",
+          ["-o", "command=", "-p", String(pid)],
+          { timeout: 5_000 },
+          (error, stdout) => resolve(error ? null : stdout.trim() || null),
+        );
+      }),
+    onStatus: (status) => callers.broadcastAudiocppServer(status),
+  });
+  let audiocppRestored = false;
   installRuntimeIpc(callers, {
     status: () => currentStatus,
     retry: async () => {
@@ -479,6 +592,26 @@ else {
     loginItem: () => loginItem.status(),
     setLoginItem: (enabled) => loginItem.setEnabled(enabled),
     takeMenuCommand: () => menuCommands.take(),
+    audiocppServer: {
+      status: () => audiocppServer.status(),
+      chooseProgram: () => audiocppServer.chooseProgram(),
+      chooseModels: () => audiocppServer.chooseModels(),
+      scan: () => audiocppServer.scan(),
+      installVoices: (request) => audiocppServer.installVoices(request),
+      start: (request) => audiocppServer.start(request),
+      stop: () => audiocppServer.stop(),
+      setAutostart: (enabled) => audiocppServer.setAutostart(enabled),
+    },
+    audiocppSetup: {
+      status: () =>
+        supervisor ? audiocppSetup.status() : { available: false },
+      chooseFolder: () => {
+        if (!supervisor) throw new RuntimeError("embedded_runtime_unavailable");
+        return audiocppSetup.chooseFolder();
+      },
+      writeConfig: (request) => audiocppSetup.writeConfig(request),
+      installVoices: (request) => audiocppSetup.installVoices(request),
+    },
   });
 
   /**
@@ -560,7 +693,11 @@ else {
     if (quitting) return;
     quitting = true;
     updates?.close();
-    void (supervisor?.stop() ?? Promise.resolve())
+    // The owner's audio.cpp server stops first; Start with Animama remembers it ran.
+    void audiocppServer
+      .stop({ forQuit: true })
+      .catch(() => writeLog("error", "audiocpp_server_stop_failed"))
+      .then(() => supervisor?.stop() ?? Promise.resolve())
       .then(() => {
         allowQuit = true;
         app.quit();

@@ -6,6 +6,8 @@ import { createQuickChatBridge } from "./main-process/quick-chat/quick-chat-prel
 import { createShortcutsBridge } from "./main-process/shortcuts/shortcuts-preload.cjs";
 import { createTitleBarBridge } from "./main-process/window/title-bar-preload.cjs";
 import {
+  createAudiocppServerBridge,
+  createAudiocppSetupBridge,
   createCredentialsBridge,
   createFeaturePacksBridge,
   createLocaleBridge,
@@ -40,4 +42,6 @@ contextBridge.exposeInMainWorld("animamaDesktop", {
   locale: createLocaleBridge(),
   loginItem: createLoginItemBridge(),
   menu: createMenuBridge(),
+  audiocppSetup: createAudiocppSetupBridge(),
+  audiocppServer: createAudiocppServerBridge(),
 });
