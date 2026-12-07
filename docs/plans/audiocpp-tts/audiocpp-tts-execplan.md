@@ -101,8 +101,11 @@ Ownership and boundaries:
 - [x] Phase 7: Make a config from the desktop app (D22, added 2026-12-05
       with the owner's approval to widen PR #979). Done 2026-12-05 (high
       risk). Code Review #1 found two blockers (PowerShell quoting, the start
-      command's help); the repair recheck passed. The full pre-push suite and
-      the G2 step wait for the owner.
+      command's help); the repair recheck passed. The full pre-push suite
+      passed after a type-only fix (`c7b3e263b`).
+- [ ] Phase 8: Start the owner's audio.cpp server from the desktop app (D23,
+      planned 2026-12-07). Waits for the owner's review of the section and its
+      decisions Q8.1–Q8.6.
 - [ ] Gates G2 and G3.
 
 ## Surprises & Discoveries
@@ -2056,6 +2059,161 @@ Run after the owner's go-ahead on the M5, through the heavy slots, by
 The type fix changes no behaviour, so the frontend, journey and runtime steps
 were not repeated.
 
+### Phase 8: Start the owner's audio.cpp server from the desktop app (D23)
+
+Review tier: high (a new owned child process, its exposure, desktop IPC,
+the settings flow). Requirement: D23. Depends on Phase 7. Starting revision
+`c7b3e263b`. Planned 2026-12-07; waits for the owner's review of this section
+and the decisions below before implementation.
+
+#### Owner decisions before implementing
+
+Each has a recommendation; the owner may change any.
+
+- **Q8.1 — When the server runs.** Recommended: from **Start server** until
+  **Stop server** or quitting Animama. Alternative: start on the first reply
+  that needs it and stop after 10 minutes without use. That shortens the
+  exposure, but the first reply after each idle stop waits for the model to
+  load (about 20 s for Qwen3-TTS).
+- **Q8.2 — Next launch.** Recommended: **Start with Animama**, on by default,
+  starts the server again at launch if it was running when Animama quit.
+- **Q8.3 — The server's output.** Recommended: a bounded log in the profile's
+  logs folder (`audiocpp-server.log`, 1 MB, one previous file), never in
+  `main.log` and never shown in the app, because it holds host paths.
+  Alternative: discard it.
+- **Q8.4 — Token.** Recommended: always start the server with a fresh random
+  `AUDIOCPP_BEARER_AUTH_TOKEN`. If the server then refuses an unauthenticated
+  `GET /v1/models`, it has `bearer_auth`, and main saves that token for its
+  address in the vault, so the backend uses it. Otherwise the no-token warning
+  stays. Release and Homebrew builds lack `bearer_auth`.
+- **Q8.5 — Make a config.** Recommended: keep it, under **Use a server I run
+  myself** with the address and token form, for owners who start the server
+  themselves.
+- **Q8.6 — Homebrew.** Recommended: Homebrew becomes the macOS route in the
+  guide (`brew install audio-cpp` builds 0.9.7 with Metal and puts
+  `audiocpp_server` and `audiocpp_model_manager` on `PATH`). The live contract
+  test is rerun against 0.9.7, which then joins 0.9.6 as tested.
+
+#### What the owner sees
+
+App Settings → Voice → audio.cpp on the desktop's main window:
+
+1. **audio.cpp:** the `audiocpp_server` Animama found (Homebrew's
+   `/opt/homebrew/bin` or `/usr/local/bin`, then `PATH`), or **Choose…** for
+   the folder that holds it. Windows has no automatic search.
+2. **Models folder:** Homebrew's `$(brew --prefix)/var/audio-cpp/models` when it
+   exists, or **Choose…**. Animama lists the models it recognizes (Phase 7's
+   scan) and offers the Pocket voices.
+3. **Start server:** writes `animama-tts.json` if the folder has none (asking
+   before replacing a different one), starts the server, waits until `/health`
+   answers, and saves `http://127.0.0.1:<port>` as the server address. The
+   status reads "Running on port <port>", with **Stop server** and **Start
+   with Animama**.
+4. **Use a server I run myself** holds today's address, token and Make a
+   config, for owners who start the server themselves.
+
+#### Design
+
+- **Main process** `src/main-process/audiocpp/server.ts`:
+  - States: `stopped`, `starting`, `running`, `failed`, with a failure code.
+    One operation at a time.
+  - Start runs `<program> --config <models>/animama-tts.json --host 127.0.0.1
+    --port <port> --no-ui` with no shell, in the models folder.
+    - The command-line `--host` and `--port` override whatever the config
+      holds, so the server is on loopback even with an owner-edited config.
+    - Animama never passes `--ui`, `--ui-management` or `--cors-origins`.
+    - The port is the config's, if free; otherwise the first free one from
+      8091.
+    - The environment is the base child environment plus the token (Q8.4).
+  - Launch goes through `spawnService`, so on Windows the server runs inside the
+    process guard's kill-on-close job and cannot outlive Electron. A separate
+    ownership record (`audiocpp-server.json` beside the runtime's) lets the next
+    launch find a server left by a crash. It stops it only if the PID still runs
+    the recorded program.
+  - Stop sends `SIGTERM`, then `SIGKILL` after 5 s. Quitting Animama stops the
+    server before the runtime stops.
+  - An unexpected exit becomes `failed` with a code (`server_exited`,
+    `port_in_use`, `program_blocked` for a macOS-blocked binary,
+    `health_timeout`), and the server is not restarted automatically.
+- **Settings** (main only, private profile file `audiocpp-server.json`): the
+  program path, the models folder, Start with Animama, and whether it was
+  running. They never reach the backend. The renderer sees only display names:
+  the program's folder and the models folder's name.
+- **Program check:** a regular file (Homebrew's wrapper script included), not
+  writable by others, chosen through the native picker or found in the fixed
+  places above. Main runs `--help` once to confirm it is an `audiocpp_server`,
+  under a 10 s timeout.
+- **IPC** (main window only, as Phase 7): `audiocpp-server:status`,
+  `:choose-program`, `:choose-models`, `:start` (a replace flag),
+  `:stop`, `:set-autostart` (a boolean), plus a status-changed event. No request
+  carries a path.
+- **Address:** after `running`, the renderer saves the address through the
+  existing `PUT /v1/audiocpp/server`, so the backend contract does not change.
+  A token found under Q8.4 is stored by main through the vault's existing
+  credential path for that origin.
+- **Docs and records:**
+  - ADR 0042: decision 1 becomes "never bundles, builds or downloads; the
+    desktop app can start and stop the owner's installed server". Decision 5
+    names Start server. The Consequences section records the exposure while
+    Animama runs a server without `bearer_auth`.
+  - D23 in the spec.
+  - The guide: on the desktop, install with Homebrew or the release, get a
+    model with the model manager, then Start server. The hand-written config,
+    the command and self-hosted setups stay as the fallback.
+  - The UI string "It never starts or downloads one" changes.
+  - The desktop overview and runtime docs gain the new child process.
+- **Size:** `web_javascript` has 48,476 bytes of headroom under the 0.1.7
+  exception. The new UI and strings must fit; if they do not, the owner decides
+  before staging.
+
+#### Security notes for review
+
+- The exposure D20 avoided is the point of D23. While Animama runs a server
+  without `bearer_auth`, any web page or program on this computer can use it
+  (blind cross-site requests, DNS rebinding). Mitigations:
+  - loopback only, forced on the command line;
+  - never the WebUI, its management or CORS;
+  - running only while Animama is open (Q8.1);
+  - the token whenever the build honours it (Q8.4);
+  - the warning stays visible.
+- Animama runs a program the owner picked or Homebrew installed, never one a
+  request names.
+- Server error text and output stay out of the renderer and `main.log`
+  (Q8.3).
+
+#### Checks
+
+- **Desktop tests** with a fake server program (a small Node HTTP script):
+  - start and health;
+  - stop and quit;
+  - an unexpected exit, a busy port, a health timeout;
+  - the `--host`/`--port` override against a config naming another host;
+  - the leftover-process record;
+  - token detection with and without a 401;
+  - program and settings validation;
+  - IPC argument and caller checks.
+- **Web tests** for the panel: found program, choose flows, start/stop, status
+  and failures, the address saved after `running`, the self-run section.
+- `pnpm check`, `pnpm web:lint`, `pnpm i18n:check`, `pnpm desktop:test`,
+  licence entries and `check_source.py`.
+- The live contract test against Homebrew's 0.9.7 (Q8.6).
+- The full pre-push suite once at the end, after asking the owner.
+- **G2 steps:**
+  1. Install with Homebrew.
+  2. Download Qwen3-TTS with `audiocpp_model_manager`.
+  3. Start server from a fresh profile, and give Annie a Qwen voice.
+  4. Quit and relaunch, with and without Start with Animama.
+  5. Stop the server mid-reply.
+  6. Check the macOS-blocked path with the release download.
+- **G3:** start and stop on Windows, including the guard and CUDA builds.
+
+#### Recovery
+
+- **Stop server** or quitting Animama ends the server.
+- Deleting the profile's `audiocpp-server.json` forgets the program and folder.
+- The server address and token stay in their current settings, so **Use a
+  server I run myself** still works if the managed start is not wanted.
+
 ## Final integration review
 
 After Phase 6:
@@ -2197,6 +2355,7 @@ and match their pinned digests, so nothing was downloaded.
 | Runtime inventory, notices and size unchanged | Staging audit | Final review |
 | Guidance and docs | Review | Phase 6 |
 | D22: config made from a picked folder; voices copied with checks | Module, CLI, IPC and settings tests; G2 | Phase 7; G2 |
+| D23: Start server runs the owner's server on loopback while Animama is open | Desktop and settings tests; G2; G3 | Phase 8; G2; G3 |
 
 **G2 (owner, the M5):** a desktop build from this branch with an audio.cpp
 server running:

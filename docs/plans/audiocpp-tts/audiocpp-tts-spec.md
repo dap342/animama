@@ -302,6 +302,17 @@ Agreed (owner):
   the voice command. audio.cpp cannot take a finished Pocket voice inline (only
   a preset in `embeddings/`, a host path, or clone audio), so the copy stays
   necessary.
+- **D23 (2026-12-07, revises D20 for the desktop app):** the desktop app can
+  start and stop the audio.cpp server the owner installed. The owner picks
+  their `audiocpp_server` (found automatically when Homebrew installed it) and
+  their models folder, and one **Start server** writes the config if there is
+  none, starts the server on `127.0.0.1` and saves its address. Animama still
+  never bundles, builds or downloads audio.cpp or its models. Owner-run servers
+  and self-hosted installations keep the address form. While Animama runs a
+  server, the server's lack of access control is Animama's exposure, so the
+  server runs only while Animama is open. Phase 8 of the plan carries the
+  details still open (start on demand or with the app, the token, the server's
+  log).
 
 Open, to settle in planning or a bounded research task:
 
