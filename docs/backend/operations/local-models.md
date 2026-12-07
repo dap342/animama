@@ -151,10 +151,7 @@ and Linux are unverified.
 The server has no access control: any program or web page on this computer
 can use it while it runs. Keep it on `127.0.0.1`.
 
-### Install audio.cpp and a model
-
-Each block installs audio.cpp and PocketTTS English (128 MB), a small model to
-start with.
+### 1. Install audio.cpp
 
 <details>
 <summary><h4>macOS</h4></summary>
@@ -165,7 +162,6 @@ Homebrew builds audio.cpp with Metal from source, so macOS does not block it:
 brew tap 0xShug0/audio-cpp
 brew trust 0xShug0/audio-cpp
 brew install audio-cpp
-audiocpp_model_manager install pocket_tts_english_q8_0 --models-root "$(brew --prefix)/var/audio-cpp/models"
 ```
 
 | | |
@@ -189,8 +185,6 @@ In PowerShell, with Python 3 installed.
 $dir = "$env:USERPROFILE\audio.cpp"
 Invoke-WebRequest https://github.com/0xShug0/audio.cpp/releases/download/v0.9.7/audio-v0.9.7-bin-windows-x64-cpu.zip -OutFile "$env:TEMP\audio.cpp.zip"
 Expand-Archive "$env:TEMP\audio.cpp.zip" $dir
-cd $dir
-py -3 tools\model_manager_v2.py install pocket_tts_english_q8_0 --models-root models
 ```
 
 </details>
@@ -205,8 +199,6 @@ Invoke-WebRequest "$rel/audio-v0.9.7-bin-windows-x64-cuda12.4.zip" -OutFile "$en
 Invoke-WebRequest "$rel/audio-v0.9.7-cudart-windows-x64-cuda12.4.zip" -OutFile "$env:TEMP\cudart.zip"
 Expand-Archive "$env:TEMP\audio.cpp.zip" $dir
 Expand-Archive "$env:TEMP\cudart.zip" $dir -Force
-cd $dir
-py -3 tools\model_manager_v2.py install pocket_tts_english_q8_0 --models-root models
 ```
 
 For CUDA 13 drivers, use the `cuda13.3` files instead.
@@ -220,8 +212,6 @@ For CUDA 13 drivers, use the `cuda13.3` files instead.
 $dir = "$env:USERPROFILE\audio.cpp"
 Invoke-WebRequest https://github.com/0xShug0/audio.cpp/releases/download/v0.9.7/audio-v0.9.7-bin-windows-x64-vulkan.zip -OutFile "$env:TEMP\audio.cpp.zip"
 Expand-Archive "$env:TEMP\audio.cpp.zip" $dir
-cd $dir
-py -3 tools\model_manager_v2.py install pocket_tts_english_q8_0 --models-root models
 ```
 
 </details>
@@ -244,7 +234,6 @@ Animama asks for both folders the first time.
 ```bash
 mkdir -p ~/audio.cpp && cd ~/audio.cpp
 curl -L https://github.com/0xShug0/audio.cpp/releases/download/v0.9.7/audio-v0.9.7-bin-ubuntu-x64-cpu.tar.gz | tar -xz
-python3 tools/model_manager_v2.py install pocket_tts_english_q8_0 --models-root models
 ```
 
 </details>
@@ -255,7 +244,6 @@ python3 tools/model_manager_v2.py install pocket_tts_english_q8_0 --models-root 
 ```bash
 mkdir -p ~/audio.cpp && cd ~/audio.cpp
 curl -L https://github.com/0xShug0/audio.cpp/releases/download/v0.9.7/audio-v0.9.7-bin-ubuntu-x64-vulkan.tar.gz | tar -xz
-python3 tools/model_manager_v2.py install pocket_tts_english_q8_0 --models-root models
 ```
 
 </details>
@@ -271,34 +259,55 @@ other distributions, build from source with audio.cpp's
 
 </details>
 
-### Start it from the desktop app
+### 2. Download models with audio.cpp's model manager
+
+List the packages, then install the ones you want into your models folder.
+audio.cpp's [model manager guide](https://github.com/0xShug0/audio.cpp/blob/main/docs/model_manager.md)
+describes each model.
+
+<details>
+<summary><h4>macOS</h4></summary>
+
+```bash
+audiocpp_model_manager list
+audiocpp_model_manager install <package> --models-root "$(brew --prefix)/var/audio-cpp/models"
+```
+
+</details>
+
+<details>
+<summary><h4>Windows</h4></summary>
+
+```powershell
+cd "$env:USERPROFILE\audio.cpp"
+py -3 tools\model_manager_v2.py list
+py -3 tools\model_manager_v2.py install <package> --models-root models
+```
+
+</details>
+
+<details>
+<summary><h4>Linux</h4></summary>
+
+```bash
+cd ~/audio.cpp
+python3 tools/model_manager_v2.py list
+python3 tools/model_manager_v2.py install <package> --models-root models
+```
+
+</details>
+
+If the server is already running, click **Stop server** and then **Start
+server** in Animama after adding a model, and let it replace its config.
+
+### 3. Connect audio.cpp to Animama
 
 1. Open App Settings → Voice → audio.cpp.
-2. Check **audio.cpp** and **Models folder**, or choose the folders from the
-   table above. Off macOS, choose your build's backend (CPU, Vulkan or CUDA).
+2. Check **audio.cpp** and **Models folder**, or choose the folders from step 1.
+   Off macOS, choose your build's backend (CPU, Vulkan or CUDA).
 3. Click **Start server**. Animama writes `animama-tts.json` into the models
    folder, starts the server on `127.0.0.1` and saves its address.
 4. In each Anima's **Voices**, choose **audio.cpp**, a model and a voice.
-
-**Start with Animama** (on by default) starts the server whenever Animama
-opens; Animama stops it when it quits. With a Pocket model, **Copy Pocket
-voices** puts Animama's voices beside it so they sound the same. The server's
-output goes to `audiocpp-server.log` in Animama's logs folder (App Settings →
-About → **Open logs folder**).
-
-### Add more models
-
-Install another model into the same models folder with audio.cpp's model
-manager; its [model manager guide](https://github.com/0xShug0/audio.cpp/blob/main/docs/model_manager.md)
-lists the packages. For example, Gradium Phonon (85 MB):
-
-```bash
-audiocpp_model_manager install gradium_phonon_31m_en_q8_0 --models-root "$(brew --prefix)/var/audio-cpp/models"
-```
-
-On Windows and Linux, run `tools/model_manager_v2.py install <package> --models-root models`
-from the audio.cpp folder, as above. Then click **Stop server** and **Start
-server**, and let Animama replace its config.
 
 ### Run the server yourself
 
