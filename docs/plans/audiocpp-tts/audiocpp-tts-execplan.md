@@ -106,8 +106,9 @@ Ownership and boundaries:
 - [x] Phase 8: Start the owner's audio.cpp server from the desktop app (D23).
       Planned and accepted with the recommended Q8.1–Q8.6 on 2026-12-07;
       implemented the same day (high risk). Code Review #1 found three
-      blockers; the repair recheck passed. The full pre-push suite, the 0.9.7
-      contract test and the G2 steps wait for the owner.
+      blockers; the repair recheck passed. The full pre-push suite passed
+      on `2b8354ec1`; the 0.9.7 contract test and the G2 steps wait for
+      the owner.
 - [ ] Gates G2 and G3.
 
 ## Surprises & Discoveries
@@ -2245,7 +2246,7 @@ Checks on the final tree:
 - Web: settings and app tests (298); `pnpm check`; ESLint; Prettier.
 - `check_source.py`.
 
-Not run yet: the full pre-push suite (and its bundle-size measurement), the
+Not run at this point: the full pre-push suite (recorded below), the
 live contract test against 0.9.7 (the owner's release server on :8091 was left
 alone), a real start, and Windows (G3: `PATH` and CUDA DLL lookup under the
 guard).
@@ -2284,6 +2285,23 @@ minor notes, two are revised:
 - A failed token overwrite (`error` set) also fails the start.
 
 The ADR's amendment line now names decision 5.
+
+#### Phase 8 full pre-push suite (2026-12-07)
+
+Run on the owner's request, through the heavy slots, by
+`.animama-drafts/audiocpp-suite/suite.sh` (git-ignored), on `2b8354ec1`:
+
+| Command | Directory | Result |
+|---|---|---|
+| `make check-test` | root | First attempt failed before any test: Docker (OrbStack) was not running. After starting it: passed (ruff, mypy, typed-content audit; 7252 passed, 41 skipped) |
+| `pnpm verify` | `src/frontend` | Passed: 7521 tests (2 skipped), lint, types and build |
+| `pnpm prettier:check` | `src/frontend` | Passed |
+| `pnpm web:test:browser` | `src/frontend` | Passed |
+| `pnpm e2e:test:fast` on the disposable built stack `animama-audiocpp-e2e` (production build, `ANIMAMA_LLM_SKIP=1`), stopped afterwards with its volumes kept | `src/frontend` | First attempt could not start the stack (Docker not running). After starting it: 38 passed |
+| `pnpm desktop:runtime:stage`, `desktop:runtime:audit` (`--platform darwin --arch arm64`), `pnpm desktop:test -- runtime-packaging`, `pnpm desktop:build` | `src/frontend` | Passed: `web_javascript` 25,566,754 bytes, within the 0.1.7 exception's 25,600,000; runtime audit OK; 76 passed |
+
+Still unrun: the live contract test against the owner's 0.9.7 server, a real
+start from the desktop app, and Windows (G3).
 
 
 ## Final integration review
