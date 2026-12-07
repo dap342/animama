@@ -11,7 +11,7 @@
 - Decision basis: D20 and D21, and plan decisions P19 and P21.
 - Amended: 2026-12-05 with D22 (decision 5) and plan decisions P24 and P25;
   2026-12-07 with D23 (decisions 1, 5 and 6, Consequences) and plan decisions
-  P26 (decision 2) and P28 (decision 5).
+  P26 (decision 2) and P29 (decision 5).
 
 ## Context
 
@@ -61,7 +61,7 @@ final desktop release.
    the Pocket choice speaks through it, and any reply the server cannot finish
    is spoken by the browser engine instead.
 5. **The desktop app writes the server's config in the owner's models
-   folder** (D22, revised by P28). **Start server** (decision 6) matches the
+   folder** (D22, revised by P29). **Start server** (decision 6) matches the
    folder's `.gguf` files to the family table, writes `animama-tts.json` with
    loopback-only settings (`127.0.0.1`, a free port other than 8080, never
    `--cors-origins`, `--ui-management` or another host), and **Copy Pocket
@@ -71,7 +71,7 @@ final desktop release.
    after the owner agrees. The folder's path stays in the desktop main
    process, which hands it to a frozen-runtime command (P24); the renderer
    gets only file names relative to it, and the backend and logs never get it
-   (P25). The separate **Make a config** step was removed (P28): an owner who
+   (P25). The separate **Make a config** step was removed (P29): an owner who
    runs the server themselves, and every self-hosted installation, writes the
    config by hand from the guide and uses the voice command.
 6. **The desktop app can run the owner's server while it is open** (D23).

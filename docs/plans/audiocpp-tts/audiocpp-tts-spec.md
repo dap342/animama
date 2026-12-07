@@ -301,7 +301,7 @@ Agreed (owner):
   audio.cpp or its models (D20). Self-hosted installations keep the guide and
   the voice command. audio.cpp cannot take a finished Pocket voice inline (only
   a preset in `embeddings/`, a host path, or clone audio), so the copy stays
-  necessary. Revised 2026-12-07 (plan P28): the separate Make a config step
+  necessary. Revised 2026-12-07 (plan P29): the separate Make a config step
   was removed. Start server (D23) writes the config in the models folder the
   owner chose, Copy Pocket voices sits beside it, and an owner who runs the
   server themselves writes the config by hand from the guide.
