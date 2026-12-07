@@ -42,7 +42,7 @@ export function useProcessGuard(executable: string | undefined): void {
  * Spawn a service directly, or on Windows through the guard. The guard's stdin
  * is its lifeline: closing it, or Electron exiting, stops the service.
  */
-export function spawnService(
+function spawnService(
   executable: string,
   args: string[],
   env: NodeJS.ProcessEnv,

@@ -21,8 +21,6 @@ const ORIGIN = "ANIMAMA_CONNECTION_AUDIOCPP_ORIGIN";
 
 const fixture = vi.hoisted(() => ({
   desktop: true,
-  /** The desktop's audio.cpp server bridge (D23), on the main window only. */
-  server: null as null | Record<string, unknown>,
   offered: true,
   status: null as unknown as PyAudiocppStatus,
   models: { models: [], pocket_models: [] } as PyAudiocppModels,
@@ -67,9 +65,6 @@ vi.mock("@/platform/RuntimePlatformProvider", () => ({
           isDesktop: true,
           desktopBridge: {
             credentials: { list: async () => [], apply: fixture.apply },
-            ...(fixture.server
-              ? { windowRole: "main", audiocppServer: fixture.server }
-              : {}),
           },
         }
       : { kind: "web", isDesktop: false },
@@ -218,7 +213,6 @@ const tokenField = () =>
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   fixture.desktop = true;
-  fixture.server = null;
   fixture.offered = true;
   fixture.status = savedStatus();
   fixture.models = { models: [], pocket_models: [] };
@@ -291,6 +285,9 @@ describe("App Settings → Voice → audio.cpp", () => {
 
     expect(text()).toContain("Connected to audio.cpp 0.9.6.");
     expect(text()).toContain("No token is saved.");
+    expect(text()).toContain(
+      "This server takes no token, so any program or web page on this computer can use it.",
+    );
     expect(text()).toContain("Qwen3-TTS 1.7B CustomVoice");
     expect(text()).toContain(
       "Languages: en, ja · streams · follows the reply's tone · Apache-2.0: commercial use allowed",
@@ -332,10 +329,11 @@ describe("App Settings → Voice → audio.cpp", () => {
     expect(text()).not.toContain("Kokoro 82M does not list");
   });
 
-  it("says when a token is saved for the address", async () => {
+  it("drops the warning once a token is saved for the address", async () => {
     fixture.status = savedStatus({ token: "configured" });
     await render();
     expect(text()).toContain("A token is saved for this address.");
+    expect(text()).not.toContain("This server takes no token");
   });
 
   it("words a refused token instead of calling the server open", async () => {
@@ -344,6 +342,7 @@ describe("App Settings → Voice → audio.cpp", () => {
     expect(text()).toContain(
       "The audio.cpp server requires a token that matches its own. Check it in App Settings → Voice.",
     );
+    expect(text()).not.toContain("This server takes no token");
     expect(fixture.listModels).not.toHaveBeenCalled();
   });
 
@@ -377,35 +376,6 @@ describe("App Settings → Voice → audio.cpp", () => {
     );
     // The token is never shown again.
     expect(tokenField()!.value).toBe("");
-  });
-
-  it("puts the runner first and the address form under a self-run section", async () => {
-    const running = {
-      available: true,
-      state: "running",
-      port: 8091,
-      code: null,
-      program: { source: "homebrew", folder: "/opt/homebrew/bin" },
-      models: "models",
-      autostart: true,
-      defaultBackend: "metal",
-      backend: "metal",
-      tokenRequired: false,
-    };
-    fixture.server = {
-      status: vi.fn(async () => running),
-      scan: vi.fn(async () => null),
-      onStatus: vi.fn(() => () => undefined),
-    };
-    await render();
-    await settle();
-
-    expect(text()).toContain("Running on port 8091 while Animama is open.");
-    expect(container.querySelector("details > summary")?.textContent).toBe(
-      "Use a server I run myself",
-    );
-    // Saving the started server's address is the app shell's job, not this panel's.
-    expect(fixture.update).not.toHaveBeenCalled();
   });
 
   it("forgets the server and the token saved for it", async () => {
@@ -442,12 +412,14 @@ describe("App Settings → Voice → audio.cpp", () => {
       streaming: true,
     });
 
-    it("lists the server's only Pocket model with the others, with no choice to make", async () => {
+    it("speaks with the server's only Pocket model, and says to install the voices", async () => {
       fixture.models = { models: [], pocket_models: [pocket("pocket")] };
       await render();
 
-      expect(text()).toContain("Models on this server");
-      expect(text()).toContain("PocketTTS pocket");
+      expect(text()).toContain(
+        "PocketTTS speaks through this server with PocketTTS.",
+      );
+      expect(text()).toContain("Install Animama's PocketTTS voices");
       expect(container.querySelector("#audiocpp-pocket-model")).toBeNull();
     });
 
@@ -486,14 +458,16 @@ describe("App Settings → Voice → audio.cpp", () => {
       );
     });
 
-    it("says nothing about Pocket on a server without a Pocket model", async () => {
+    it("says Pocket speaks in the browser on a server without a Pocket model", async () => {
       fixture.status = savedStatus({
         pocket_reason: "audiocpp_no_pocket_model",
       });
       fixture.models = { models: [], pocket_models: [] };
       await render();
 
-      expect(text()).not.toContain("PocketTTS");
+      expect(text()).toContain(
+        "This audio.cpp server has no PocketTTS model, so PocketTTS speaks in the browser.",
+      );
     });
   });
 

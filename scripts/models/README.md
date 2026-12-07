@@ -150,7 +150,7 @@ application downloads it only after an explicit cloning or download action.
 copies the core voices from the verified browser set, and any voices downloaded
 in the app (`--data-dir`), into an audio.cpp Pocket package's `embeddings`
 folder, verifying each against its pinned size and SHA-256. It never downloads;
-see [Run an audio.cpp server](../../docs/backend/operations/local-models.md#run-an-audiocpp-server).
+see [Run an audio.cpp server](../../docs/backend/operations/local-models.md#pocket-voices-on-the-server).
 
 `python3 scripts/models/audiocpp_families.py check` validates the tracked audio.cpp
 family table (`src/backend/animama/resources/audiocpp-families.v1.json`): names,

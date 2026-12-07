@@ -240,40 +240,6 @@ export class RuntimeSupervisor {
         : {}),
     };
   }
-  /**
-   * Run one `audiocpp-setup` step on a folder the owner picked (spec #962
-   * D22). The path travels only as the child's argument; the command reports
-   * failures as codes, and `runCommand` logs only stderr, so it never reaches
-   * a log. Core voices come from this runtime, downloaded ones from its data.
-   */
-  runAudiocppSetup(
-    operation: "scan" | "write" | "voices",
-    folder: string,
-    options: string[],
-  ): Promise<string> {
-    const sources =
-      operation === "write"
-        ? []
-        : [
-            "--runtime-root",
-            this.options.runtimeRoot,
-            "--data-dir",
-            this.options.paths.data,
-          ];
-    return runCommand(
-      this.executable(),
-      [
-        "audiocpp-setup",
-        operation,
-        "--models-dir",
-        folder,
-        ...sources,
-        ...options,
-      ],
-      {},
-      this.options.paths.base,
-    );
-  }
   private async databaseCommand(operation: string): Promise<DatabaseState> {
     const text = await runCommand(
       this.executable(),

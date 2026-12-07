@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -15,7 +15,6 @@ import type {
 } from "@animama/runtime-contracts/api-types";
 import { conversationLocale } from "@/lib/speech/speech-language";
 import { cn } from "@/lib/utils";
-import { useDesktopAudiocppServer } from "@/hooks/useDesktopAudiocppServer";
 import { useRuntimePlatform } from "@/platform/RuntimePlatformProvider";
 import {
   useAudiocppModels,
@@ -48,8 +47,6 @@ import type {
 } from "../../../../../shared/desktop-runtime";
 import { credentialTarget } from "../../../../../shared/desktop-runtime";
 
-import { AudiocppConfigMaker } from "./AudiocppConfigMaker";
-import { AudiocppServerRunner } from "./AudiocppServerRunner";
 import {
   AUDIOCPP_ADDRESS_EXAMPLE,
   AUDIOCPP_GUIDE_URL,
@@ -62,6 +59,7 @@ import {
   draftFromStatus,
   modelMissesLanguage,
   tokenOrigin,
+  warnsWithoutToken,
   type AudiocppDraft,
 } from "./audiocpp-state";
 
@@ -159,8 +157,8 @@ function ModelRow({ model }: { model: PyAudiocppModel }) {
 
 /**
  * Which of the server's Pocket models Pocket TTS speaks through (spec R2,
- * P14): the only one needs no choice, so this shows only with several or with
- * the chosen one gone. Without one, Pocket TTS speaks in the browser.
+ * P14): the only one, or the one the owner chooses when there are several.
+ * Without one, or with the chosen one gone, Pocket TTS speaks in the browser.
  */
 function PocketModelChoice({
   status,
@@ -180,7 +178,6 @@ function PocketModelChoice({
         : undefined;
   const choosable = pocketModels.length > 1 || (chosenId !== null && !current);
   const reason = audiocppReasonText(status.pocket_reason);
-  if (!choosable) return null;
   const choose = async (modelId: string) => {
     if (!status.base_url || modelId === chosenId) return;
     try {
@@ -194,8 +191,9 @@ function PocketModelChoice({
     }
   };
   return (
-    <div className="space-y-1">
-      {pocketModels.length > 0 ? (
+    <section className="space-y-1 pt-2">
+      <h4 className="text-sm font-medium">{t("audiocpp.pocket.title")}</h4>
+      {choosable && pocketModels.length > 0 ? (
         <div className="flex items-center justify-between gap-4">
           <label htmlFor="audiocpp-pocket-model" className="text-sm">
             {t("audiocpp.pocket.model")}
@@ -225,12 +223,23 @@ function PocketModelChoice({
           </Select>
         </div>
       ) : null}
-      {!current && reason ? (
+      {current ? (
+        <>
+          <p className="text-muted-foreground text-xs" role="status">
+            {t("audiocpp.pocket.speaksWith", {
+              model: audiocppModelName(current),
+            })}
+          </p>
+          <p className="text-muted-foreground text-xs">
+            {t("audiocpp.pocket.voices")} <AudiocppGuideLink />
+          </p>
+        </>
+      ) : reason ? (
         <p className="text-warning text-xs" role="status">
           {reason}
         </p>
       ) : null}
-    </div>
+    </section>
   );
 }
 
@@ -249,32 +258,33 @@ function ServerModels({ status }: { status: PyAudiocppStatus }) {
       </p>
     );
   if (!models.data) return null;
-  // Pocket models are listed like the rest; Pocket TTS, not an Anima, speaks with them.
-  const listed = [...models.data.models, ...models.data.pocket_models];
+  const listed = models.data.models;
   return (
-    <section className="space-y-1 pt-2">
-      <h4 className="text-sm font-medium">{t("audiocpp.models.title")}</h4>
-      {listed.length === 0 ? (
-        <p className="text-muted-foreground text-xs">
-          {t("audiocpp.models.empty")}
-        </p>
-      ) : (
-        <>
-          <p className="text-muted-foreground text-xs">
-            {t("audiocpp.models.choosePerAnima")}
-          </p>
-          <ul className="divide-border divide-y">
-            {listed.map((model) => (
-              <ModelRow key={model.id} model={model} />
-            ))}
-          </ul>
-        </>
-      )}
+    <>
       <PocketModelChoice
         status={status}
         pocketModels={models.data.pocket_models}
       />
-    </section>
+      <section className="space-y-1 pt-2">
+        <h4 className="text-sm font-medium">{t("audiocpp.models.title")}</h4>
+        {listed.length === 0 ? (
+          <p className="text-muted-foreground text-xs">
+            {t("audiocpp.models.empty")}
+          </p>
+        ) : (
+          <>
+            <p className="text-muted-foreground text-xs">
+              {t("audiocpp.models.choosePerAnima")}
+            </p>
+            <ul className="divide-border divide-y">
+              {listed.map((model) => (
+                <ModelRow key={model.id} model={model} />
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+    </>
   );
 }
 
@@ -302,26 +312,11 @@ export function AudiocppServerSettings({ disabled }: { disabled: boolean }) {
   const invalidate = useInvalidateAudiocpp();
   const [draft, setDraft] = useState<AudiocppDraft | null>(null);
   const [saving, setSaving] = useState(false);
-  const managed = useDesktopAudiocppServer();
 
   // Start from the saved settings once they load; later refetches keep edits.
   useEffect(() => {
     if (status.data && !draft) setDraft(draftFromStatus(status.data));
   }, [draft, status.data]);
-
-  // When the saved address changes elsewhere (a server Animama started, D23),
-  // the field follows unless the owner is editing it.
-  const savedBase = status.data?.base_url ?? "";
-  const shownBase = useRef(savedBase);
-  useEffect(() => {
-    const previous = shownBase.current;
-    shownBase.current = savedBase;
-    setDraft((current) =>
-      current && current.baseUrl === previous && !current.token
-        ? { ...current, baseUrl: savedBase }
-        : current,
-    );
-  }, [savedBase]);
 
   if (!offered) return null;
   if (status.isError)
@@ -412,14 +407,11 @@ export function AudiocppServerSettings({ disabled }: { disabled: boolean }) {
     setSaving(false);
   };
 
-  // Make a config and the address form, for a server the owner runs (D22).
-  const selfRun = (
-    <>
-      <AudiocppConfigMaker
-        disabled={busy}
-        // Filled, not saved: the owner saves once the server runs.
-        onAddress={(address) => change({ baseUrl: address })}
-      />
+  return (
+    <div className="flex flex-col gap-3 py-1">
+      <p className="text-muted-foreground text-xs">
+        {t("audiocpp.server.description")} <AudiocppGuideLink />
+      </p>
       <form
         className="space-y-4"
         onSubmit={(event) => {
@@ -494,6 +486,11 @@ export function AudiocppServerSettings({ disabled }: { disabled: boolean }) {
             {audiocppTokenText(saved, vault !== null)}
           </p>
         ) : null}
+        {warnsWithoutToken(saved) ? (
+          <p className="text-warning text-xs">
+            {t("audiocpp.server.noTokenWarning")}
+          </p>
+        ) : null}
         <div className="flex flex-wrap items-center justify-end gap-2">
           {saved.configured ? (
             <Button
@@ -521,38 +518,6 @@ export function AudiocppServerSettings({ disabled }: { disabled: boolean }) {
           </Button>
         </div>
       </form>
-    </>
-  );
-
-  return (
-    <div className="flex flex-col gap-3 py-1">
-      <p className="text-muted-foreground text-xs">
-        {t("audiocpp.server.description")} <AudiocppGuideLink />
-      </p>
-      {managed.server && managed.status ? (
-        <>
-          <AudiocppServerRunner
-            server={managed.server}
-            status={managed.status}
-            disabled={busy}
-          />
-          {/* An owner-run server keeps the address form; open while one is saved. */}
-          <details
-            className="space-y-3"
-            open={
-              (saved.configured && managed.status.state !== "running") ||
-              undefined
-            }
-          >
-            <summary className="cursor-pointer text-xs font-medium">
-              {t("audiocpp.runner.selfRun")}
-            </summary>
-            {selfRun}
-          </details>
-        </>
-      ) : (
-        selfRun
-      )}
       <ServerModels status={saved} />
     </div>
   );

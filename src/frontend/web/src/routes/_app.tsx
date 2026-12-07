@@ -18,7 +18,6 @@ import { ContentPreviewDockProvider } from "@/ui/content-preview/ContentPreviewD
 import { SettingsGate } from "@/ui/settings/SettingsGate";
 import { DesktopUpdatesPanel } from "@/ui/settings/DesktopUpdatesPanel";
 import { DesktopMenuCommands } from "@/ui/app/DesktopMenuCommands";
-import { DesktopAudiocppServerAddress } from "@/ui/app/DesktopAudiocppServerAddress";
 import { ModelDownloadToasts } from "@/ui/app/ModelDownloads";
 import { SidebarShell } from "@/ui/sidebar";
 
@@ -60,7 +59,6 @@ function ApplicationAreaLayout() {
             {!admission.onboardingRequired && <DesktopUpdatesPanel notice />}
             {/* Like the update notice, menu commands wait for first run. */}
             {!admission.onboardingRequired && <DesktopMenuCommands />}
-            {!admission.onboardingRequired && <DesktopAudiocppServerAddress />}
             <ModelDownloadToasts />
           </ContentPreviewDockProvider>
         </AppShell>
