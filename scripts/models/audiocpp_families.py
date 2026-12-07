@@ -233,7 +233,11 @@ def render(table: dict[str, Any]) -> str:
     """The table as JSON with one family per line, so it stays short and a change is one diff line."""
 
     lines = ["{"]
-    lines += [f"  {json.dumps(key)}: {json.dumps(value, ensure_ascii=False)}," for key, value in table.items() if key != "families"]
+    lines += [
+        f"  {json.dumps(key)}: {json.dumps(value, ensure_ascii=False)},"
+        for key, value in table.items()
+        if key != "families"
+    ]
     lines.append('  "families": {')
     families = list(table["families"].items())
     lines += [
