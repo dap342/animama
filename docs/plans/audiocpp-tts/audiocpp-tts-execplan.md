@@ -310,7 +310,7 @@ Spec decisions D1–D21 are in the
   owner, and every phase records it as unrun. This replaces SDLC's per-phase
   full suite for this plan.
 - **P18 — no sample playback** for audio.cpp voices; a possible follow-up.
-- **P19 — ADR 0042** records connecting to an owner-run server instead of
+- **P19 — ADR 0043** records connecting to an owner-run server instead of
   bundling one, and why (no upstream security model, release scope), with the
   token and no-path rules.
 - **P20 — one branch and PR:** `feat/audiocpp-own-server`.
@@ -342,7 +342,8 @@ Spec decisions D1–D21 are in the
   line (the same 63 families; `check` requires the layout). The shared Pocket
   text fixture keeps 47 of its 288 cases, one per rule. Tests whose behaviour a
   kept test at another layer checks, and settings tests that only checked copy
-  text, were removed.
+  text, were removed. Main's ADR 0042 (the Linux AppImage) was merged first,
+  so this plan's ADR is 0043.
 - P24–P26 and P29 belong to Phases 7 and 8, on the stacked pull request.
 
 ## Implementation orientation
@@ -505,11 +506,11 @@ Scope: "Run an audio.cpp server" in `docs/backend/operations/local-models.md`
 and `--no-ui`, never `--cors-origins` or `--ui-management`; restarting after
 adding models; `bearer_auth` and the token; Compose and the Linux bridge
 address; installing Pocket voices); `voice-and-speech.md`; `voice.md`; ADR
-0042 (P19); a release-note entry.
+0043 (P19); a release-note entry.
 
 #### Outcome
 
-2026-11-29, from `ef2a5c899`: the guide, backend and frontend docs, ADR 0042
+2026-11-29, from `ef2a5c899`: the guide, backend and frontend docs, ADR 0043
 (indexed as proposed) and the voices command in `scripts/models/README.md`.
 Deviation: there is no release-notes file, so the entry and its evidence limits
 (an M5 Mac only) go in the PR description. Checked by a link and anchor check
