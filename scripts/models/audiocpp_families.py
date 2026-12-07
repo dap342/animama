@@ -229,6 +229,21 @@ def validate(table: Any) -> None:
         raise FamilyTableError(f"the confirmed-style list changed: {confirmed}")
 
 
+def render(table: dict[str, Any]) -> str:
+    """The table as JSON with one family per line, so it stays short and a change is one diff line."""
+
+    lines = ["{"]
+    lines += [f"  {json.dumps(key)}: {json.dumps(value, ensure_ascii=False)}," for key, value in table.items() if key != "families"]
+    lines.append('  "families": {')
+    families = list(table["families"].items())
+    lines += [
+        f"    {json.dumps(name)}: {json.dumps(entry, ensure_ascii=False)}{',' if index < len(families) - 1 else ''}"
+        for index, (name, entry) in enumerate(families)
+    ]
+    lines += ["  }", "}"]
+    return "\n".join(lines) + "\n"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -241,11 +256,14 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "generate":
             table = build(args.source)
             validate(table)
-            TABLE.write_text(json.dumps(table, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            TABLE.write_text(render(table), encoding="utf-8")
             print(f"wrote {TABLE.relative_to(REPOSITORY)} with {len(table['families'])} families")
             return 0
-        table = json.loads(TABLE.read_text(encoding="utf-8"))
+        tracked = TABLE.read_text(encoding="utf-8")
+        table = json.loads(tracked)
         validate(table)
+        if tracked != render(table):
+            raise FamilyTableError("the tracked table is not in the generated layout; run generate")
         if args.source is not None and build(args.source) != table:
             raise FamilyTableError("the tracked table differs from the pinned release; run generate")
         print(f"{TABLE.relative_to(REPOSITORY)}: {len(table['families'])} families, valid")
