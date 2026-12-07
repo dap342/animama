@@ -163,8 +163,8 @@ computer can use it while it runs, including while Animama runs it. Keep it on
   ```
 
   It builds audio.cpp with Metal from source, so macOS does not block it, and
-  puts `audiocpp_server` on your `PATH` and the model manager in
-  `$(brew --prefix audio-cpp)/libexec/tools`. Its models folder is
+  puts `audiocpp_server` and its model manager, `audiocpp_model_manager`, on
+  your `PATH`. Its models folder is
   `$(brew --prefix)/var/audio-cpp/models`. Homebrew may install a newer
   release than the one Animama was tested with. Alternatively download
   `audio-v0.9.6-bin-macos-arm64-metal.tar.gz` from the
@@ -178,15 +178,17 @@ computer can use it while it runs, including while Animama runs it. Keep it on
   `scripts/build_linux.sh --deployment-build --backend cpu --target audiocpp_server`.
 
 Install models with the model manager, for example Qwen3-TTS 1.7B CustomVoice
-(2.8 GB) into Homebrew's models folder:
+(2.8 GB) into Homebrew's models folder. The manager installs into `models` in
+the current folder unless `--models-root` says otherwise:
 
 ```bash
-python3 "$(brew --prefix audio-cpp)/libexec/tools/model_manager_v2.py" install qwen3_tts_1_7b_customvoice_q8_0 --models-root "$(brew --prefix)/var/audio-cpp/models"
+audiocpp_model_manager install qwen3_tts_1_7b_customvoice_q8_0 --models-root "$(brew --prefix)/var/audio-cpp/models"
 ```
 
-With a release download, run `python3 tools/model_manager_v2.py install
-<package> --models-root models` from its folder; Pocket's English model is
-`pocket_tts_english_q8_0`.
+`audiocpp_model_manager list` shows the package names; Pocket's English model
+is `pocket_tts_english_q8_0` (128 MB). The release downloads do not include
+`audiocpp_model_manager`: from the release folder, run `python3
+tools/model_manager_v2.py install <package> --models-root models` instead.
 
 audio.cpp's [model manager guide](https://github.com/0xShug0/audio.cpp/blob/main/docs/model_manager.md)
 lists the other packages. Animama shows each model's languages, licence and,
