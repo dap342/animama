@@ -145,84 +145,113 @@ Anima chooses a model and voice in its Voice section). Animama never builds or
 downloads audio.cpp or its models
 ([ADR 0042](../../adr/0042-owner-run-audiocpp-server.md)). On the desktop app it
 can start and stop the audio.cpp you installed; elsewhere you run the server
-yourself. It is tested with audio.cpp v0.9.6 on an M5 Mac; other Macs, Windows
+yourself. It is tested with audio.cpp 0.9.6 and 0.9.7 on an M5 Mac; other Macs, Windows
 and Linux are unverified.
 
 The stock server has no access control: any program or web page on this
 computer can use it while it runs, including while Animama runs it. Keep it on
 `127.0.0.1`, and [require a token](#require-a-token) if you can build it.
 
-### Get audio.cpp and models
+### Install audio.cpp and a model
 
-- **macOS:** Homebrew is the simplest way:
+Pick your system. Each installs audio.cpp and PocketTTS English (128 MB), a
+small model to start with. `audiocpp_model_manager list` (or `tools/model_manager_v2.py list`)
+shows the other packages; audio.cpp's
+[model manager guide](https://github.com/0xShug0/audio.cpp/blob/main/docs/model_manager.md)
+describes them.
 
-  ```bash
-  brew tap 0xShug0/audio-cpp
-  brew trust 0xShug0/audio-cpp
-  brew install audio-cpp
-  ```
+<details>
+<summary><h4>macOS</h4></summary>
 
-  It builds audio.cpp with Metal from source, so macOS does not block it, and
-  puts `audiocpp_server` and its model manager, `audiocpp_model_manager`, on
-  your `PATH`. Its models folder is
-  `$(brew --prefix)/var/audio-cpp/models`. Homebrew may install a newer
-  release than the one Animama was tested with. Alternatively download
-  `audio-v0.9.6-bin-macos-arm64-metal.tar.gz` from the
-  [releases](https://github.com/0xShug0/audio.cpp/releases). The release is not
-  notarized: if macOS blocks the first start, allow it in System Settings →
-  Privacy & Security.
-- **Windows:** `audio-v0.9.6-bin-windows-x64-<cpu|vulkan|cuda12.4|cuda13.3>.zip`.
-  The CUDA builds also need the release's `cudart` archive extracted next to
-  the programs.
-- **Linux:** `audio-v0.9.6-bin-ubuntu-x64-<cpu|vulkan>.tar.gz`, or build with
-  `scripts/build_linux.sh --deployment-build --backend cpu --target audiocpp_server`.
-
-Install models with the model manager, for example Qwen3-TTS 1.7B CustomVoice
-(2.8 GB) into Homebrew's models folder. The manager installs into `models` in
-the current folder unless `--models-root` says otherwise:
+Homebrew builds audio.cpp with Metal from source, so macOS does not block it:
 
 ```bash
-audiocpp_model_manager install qwen3_tts_1_7b_customvoice_q8_0 --models-root "$(brew --prefix)/var/audio-cpp/models"
+brew tap 0xShug0/audio-cpp
+brew trust 0xShug0/audio-cpp
+brew install audio-cpp
+audiocpp_model_manager install pocket_tts_english_q8_0 --models-root "$(brew --prefix)/var/audio-cpp/models"
 ```
 
-`audiocpp_model_manager list` shows the package names; Pocket's English model
-is `pocket_tts_english_q8_0` (128 MB). The release downloads do not include
-`audiocpp_model_manager`: from the release folder, run `python3
-tools/model_manager_v2.py install <package> --models-root models` instead.
+| | |
+|---|---|
+| Program | `audiocpp_server`, on your `PATH` |
+| Models folder | `/opt/homebrew/var/audio-cpp/models` (Intel Macs: `/usr/local/var/audio-cpp/models`) |
 
-audio.cpp's [model manager guide](https://github.com/0xShug0/audio.cpp/blob/main/docs/model_manager.md)
-lists the other packages. Animama shows each model's languages, licence and,
-for models it has measured, its memory use.
+Animama finds both by itself. Homebrew may install a newer audio.cpp than the
+one Animama was tested with.
+
+</details>
+
+<details>
+<summary><h4>Windows</h4></summary>
+
+In PowerShell, with Python 3 installed. This takes the CPU build; for a GPU,
+use the `vulkan`, `cuda12.4` or `cuda13.3` zip instead, and for CUDA also
+extract the matching `cudart` zip from the
+[release](https://github.com/0xShug0/audio.cpp/releases/tag/v0.9.7) into the
+same folder.
+
+```powershell
+$dir = "$env:USERPROFILE\audio.cpp"
+Invoke-WebRequest https://github.com/0xShug0/audio.cpp/releases/download/v0.9.7/audio-v0.9.7-bin-windows-x64-cpu.zip -OutFile "$env:TEMP\audio.cpp.zip"
+Expand-Archive "$env:TEMP\audio.cpp.zip" $dir
+cd $dir
+py -3 tools\model_manager_v2.py install pocket_tts_english_q8_0 --models-root models
+```
+
+| | |
+|---|---|
+| Program | `%USERPROFILE%\audio.cpp\audiocpp_server.exe` |
+| Models folder | `%USERPROFILE%\audio.cpp\models` |
+
+Animama asks for both folders the first time.
+
+</details>
+
+<details>
+<summary><h4>Linux</h4></summary>
+
+This takes the CPU build; for a GPU, use the `vulkan` archive instead.
+
+```bash
+mkdir -p ~/audio.cpp && cd ~/audio.cpp
+curl -L https://github.com/0xShug0/audio.cpp/releases/download/v0.9.7/audio-v0.9.7-bin-ubuntu-x64-cpu.tar.gz | tar -xz
+python3 tools/model_manager_v2.py install pocket_tts_english_q8_0 --models-root models
+```
+
+| | |
+|---|---|
+| Program | `~/audio.cpp/audiocpp_server` |
+| Models folder | `~/audio.cpp/models` |
+
+Animama asks for both folders the first time. On other distributions, build
+with `scripts/build_linux.sh --deployment-build --backend cpu --target audiocpp_server`.
+
+</details>
 
 ### Start it from the desktop app
 
-App Settings → Voice → audio.cpp:
+1. Open App Settings → Voice → audio.cpp.
+2. Check **audio.cpp** and **Models folder**, or choose the folders from the
+   table above. Off macOS, choose your build's backend (CPU, Vulkan or CUDA).
+3. Click **Start server**. Animama writes `animama-tts.json` into the models
+   folder, starts the server on `127.0.0.1` and saves its address.
+4. In each Anima's **Voices**, choose **audio.cpp**, a model and a voice.
 
-1. **audio.cpp** shows the `audiocpp_server` Animama found (Homebrew's, or one
-   on `PATH`). Otherwise choose the folder that holds it; Windows always asks.
-2. **Models folder** is Homebrew's when it exists. Otherwise choose the folder
-   the model manager filled. Animama lists the models it recognizes and offers
-   to [copy its Pocket voices](#pocket-voices-on-the-server) beside a Pocket
-   model.
-3. **Start server** does the rest:
-   - writes `animama-tts.json` if the folder has none, as described below, and
-     asks before replacing one that names other models or turns on the WebUI,
-     its model management or CORS (Animama never starts such a config);
-   - starts the server on `127.0.0.1`, never with its WebUI;
-   - saves the address once the server answers.
+**Start with Animama** (on by default) starts the server whenever Animama
+opens; Animama always stops it when it quits. After adding a model, click
+**Stop server**, then **Start server**, and let Animama replace the config.
+With a Pocket model, **Copy Pocket voices** puts Animama's voices beside it
+([details](#pocket-voices-on-the-server)). The server's output goes to
+`audiocpp-server.log` in Animama's logs folder (App Settings → About →
+**Open logs folder**).
 
-   Off macOS, choose the backend your build has first.
-4. Each Anima then picks a model and voice in its Voice section.
+Animama never starts a config that turns on the server's WebUI, its model
+management or CORS; it asks to replace such a config instead. Each start gives
+the server a fresh token, which only a build with
+[`bearer_auth`](#require-a-token) enforces.
 
-While it runs, settings show "Running on port …" with **Stop server**.
-Animama stops the server when it quits. **Start with Animama** starts it again
-at the next launch. The server's own output goes to `audiocpp-server.log` in
-Animama's logs folder (App Settings → About → **Open logs folder**). Each start gives the server a fresh token, which only a
-build with [`bearer_auth`](#require-a-token) enforces. Otherwise settings warn
-that the server is open to anything on this computer while it runs.
-
-To run the server yourself instead, open **Use a server I run myself** in the
-same section.
+To start the server yourself instead, open **Use a server I run myself**.
 
 ### Make the config in the desktop app
 
@@ -312,8 +341,8 @@ models.
 Animama asks the server for a Pocket voice by name, and audio.cpp reads it from
 the `embeddings` folder beside the Pocket `.gguf`; the server takes no finished
 voice inline. The English package ships only `alba`. On the desktop app,
-**Copy Pocket voices** under [Make a config](#make-the-config-in-the-desktop-app)
-installs Animama's voices there. Otherwise install them from an Animama
+**Copy Pocket voices** in App Settings → Voice → audio.cpp installs Animama's
+voices there. Otherwise install them from an Animama
 checkout:
 
 ```bash
