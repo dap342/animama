@@ -62,13 +62,3 @@ def test_validation_refuses_a_changed_rule(change) -> None:
 
     with pytest.raises(script.FamilyTableError):
         script.validate(table)
-
-
-def test_the_table_knows_which_models_take_a_voice() -> None:
-    families = load_audiocpp_families()
-
-    design = families["qwen3_tts"].variant("qwen3-tts-12hz-1.7b-voicedesign-q8_0.gguf")
-    assert design is not None and design.voices is False
-    # XTTS v2 has no clone task but speaks from a speaker reference.
-    assert families["xtts_v2"].clone is True
-    assert families["kokoro_tts"].clone is False

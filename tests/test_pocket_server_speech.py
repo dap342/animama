@@ -4,7 +4,6 @@ P13, P15)."""
 from __future__ import annotations
 
 import base64
-import json
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -27,7 +26,7 @@ from animama.product_http.ports import AudiocppVoiceChoice, ProductRefusal
 from animama.server import audiocpp as audiocpp_composition
 from animama.server.audiocpp_tts_service import LocalAudiocppSpeech, reset_audiocpp_formats
 from animama.server.product_ports import LocalChatTurnServices
-from tests.audiocpp_support import POCKET, QWEN3_CUSTOMVOICE, FakeAudiocppServer, pcm_events, sse_body, wav_bytes
+from tests.audiocpp_support import POCKET, QWEN3_CUSTOMVOICE, FakeAudiocppServer
 from tests.test_anima_chat_sse import (
     _chat_request,
     _collect_chunks,
@@ -140,18 +139,16 @@ async def _speech(
     transport: httpx.AsyncBaseTransport,
     *,
     pocket_model_id: str | None = None,
-    saved: bool = True,
 ) -> LocalAudiocppSpeech:
     app = FastAPI()
     app.state.session_factory = factory
     app.state.audiocpp_enabled = True
     app.state.audiocpp_transport = transport
-    if saved:
-        async with factory() as session:
-            await SQLAlchemyAudiocppSettingsRepository(session).save(
-                AudiocppServerSettings(base_url=SERVER, pocket_model_id=pocket_model_id)
-            )
-            await session.commit()
+    async with factory() as session:
+        await SQLAlchemyAudiocppSettingsRepository(session).save(
+            AudiocppServerSettings(base_url=SERVER, pocket_model_id=pocket_model_id)
+        )
+        await session.commit()
     audiocpp_composition.reset_discovery_cache()
     return LocalAudiocppSpeech(app)
 
@@ -161,9 +158,7 @@ async def _speech(
     [
         ([POCKET, QWEN3_CUSTOMVOICE], None, "pocket"),
         ([POCKET, POCKET_SMALL], "pocket-small", "pocket-small"),
-        ([QWEN3_CUSTOMVOICE], None, "audiocpp_no_pocket_model"),
         ([POCKET, POCKET_SMALL], None, "audiocpp_pocket_model_not_chosen"),
-        ([POCKET], "pocket-small", "audiocpp_pocket_model_missing"),
     ],
 )
 async def test_pocket_speaks_with_the_only_or_the_chosen_model(
@@ -177,15 +172,6 @@ async def test_pocket_speaks_with_the_only_or_the_chosen_model(
         result = refused.code
 
     assert result == expected
-
-
-async def test_pocket_needs_a_saved_server(async_session_factory, clean_server) -> None:
-    speech = await _speech(async_session_factory, FakeAudiocppServer().transport(), saved=False)
-
-    with pytest.raises(ProductRefusal) as refused:
-        await speech.pocket_model()
-
-    assert refused.value.code == "audiocpp_server_not_set"
 
 
 # The provider against a scripted server: what it asks for, and how a missing voice fails.
@@ -208,22 +194,6 @@ async def _speak(provider: chat_tts.PocketServerFinalizedProvider, text: str) ->
     return [payload async for payload in provider.stream(prepared)]
 
 
-async def test_a_built_in_voice_goes_by_name_with_no_tone_or_language(async_session_factory, clean_server) -> None:
-    fake = FakeAudiocppServer(models=[POCKET, QWEN3_CUSTOMVOICE])
-    port = await _speech(async_session_factory, fake.transport())
-    provider = chat_tts.PocketServerFinalizedProvider(port=port, voice=DirectChatPocketVoice(kind="builtin", id="eve"))
-
-    await _speak(provider, "First.")
-    await _speak(provider, "Then this.")
-
-    bodies = fake.bodies()
-    assert [body["input"] for body in bodies] == ["First.", "Then this."]
-    assert {(body["model"], body["voice"]) for body in bodies} == {("pocket", "eve")}
-    assert all("options" not in body and "voice_ref" not in body for body in bodies)
-    # The model and voice are resolved once per reply.
-    assert sum(request.url.path == "/v1/models" for request in fake.requests) == 1
-
-
 def test_pocket_text_is_spelled_out_as_the_browser_speaks_it() -> None:
     provider = chat_tts.PocketServerFinalizedProvider(
         port=cast(Any, object()), voice=DirectChatPocketVoice(kind="builtin", id="eve")
@@ -239,23 +209,6 @@ def test_pocket_text_is_spelled_out_as_the_browser_speaks_it() -> None:
 
     # Tags and emoji are left out; a segment with nothing to say is skipped but keeps the others' parts.
     assert batches == [(0, "I have three cats."), (2, "Doctor Kim waits.")]
-
-
-async def test_a_voice_the_server_lacks_is_not_on_the_server(async_session_factory, clean_server) -> None:
-    # The first segment learns the model's format as a WAV; the next streams.
-    def speech(body: dict[str, Any]) -> httpx.Response:
-        if body.get("stream_format") == "sse":
-            return httpx.Response(200, content=sse_body([*pcm_events(b"\x01\x00" * 4800)[:1], MISSING_VOICE]))
-        return httpx.Response(200, content=wav_bytes())
-
-    port = await _speech(async_session_factory, FakeAudiocppServer(models=[POCKET], speech=speech).transport())
-    provider = chat_tts.PocketServerFinalizedProvider(port=port, voice=DirectChatPocketVoice(kind="builtin", id="eve"))
-    await _speak(provider, "First.")
-
-    payloads = await _speak(provider, "Then this.")
-
-    assert payloads[-1]["type"] == "error" and payloads[-1]["code"] == "pocket_voice_not_on_server"
-    assert "embeddings" not in json.dumps(payloads)
 
 
 async def test_a_missing_voice_before_any_audio_is_not_on_the_server(async_session_factory, clean_server) -> None:

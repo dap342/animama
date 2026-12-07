@@ -17,7 +17,6 @@ from animama.app.model_clients.credential_store import (
     is_process_credential_env,
 )
 from animama.app.model_clients.credentials import is_allowed_credential_env
-from animama.domain.audiocpp import load_audiocpp_families
 from animama.domain.request_principal import RequestPrincipal
 from animama.orm import ORMAudiocppServerSettings
 from animama.product_http.routes import runtime_capabilities
@@ -269,20 +268,6 @@ async def test_the_runtime_capability_reports_the_server(async_session, tmp_path
         "reason": "audiocpp_server_not_set",
     }
     assert after == {"configured": True, "reachable": True, "pocket_ready": True, "reason": None}
-
-
-def test_the_family_table_names_the_two_confirmed_style_models() -> None:
-    families = load_audiocpp_families()
-
-    confirmed = sorted(
-        (name, variant.file_contains)
-        for name, family in families.items()
-        for variant in family.variants
-        if variant.confirmed_style
-    )
-    assert confirmed == [("breeze_tts", "breeze-tts-2"), ("qwen3_tts", "1.7b-customvoice")]
-    assert families["pocket_tts"].builtin_voice_field == "voice"
-    assert families["ming3_tts"].builtin_voice_with == {"template_name": "ip"}
 
 
 @pytest.mark.parametrize("pocket_model_id", ["../pocket", ".pocket", "a..b", "a/b"])

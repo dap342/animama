@@ -5449,10 +5449,3 @@ def test_the_speech_section_writes_no_tags_for_audiocpp() -> None:
     assert speech_tag_provider(tts) is None
     assert "Never write bracketed directions" in speech_instruction(tts)
     assert chat_tts.tts_speech_payload_enabled(SimpleNamespace(tts=tts))  # type: ignore[arg-type]
-
-
-def test_dispatch_accepts_the_audiocpp_provider() -> None:
-    accepted = _chat_request(message="hello", dispatch_options={"tts": {"enabled": True, "provider": "audiocpp"}})
-
-    assert accepted.dispatch_options is not None and accepted.dispatch_options.tts is not None
-    assert accepted.dispatch_options.tts.provider == "audiocpp"

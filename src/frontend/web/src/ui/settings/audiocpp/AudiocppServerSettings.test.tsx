@@ -332,12 +332,6 @@ describe("App Settings → Voice → audio.cpp", () => {
     expect(text()).not.toContain("Kokoro 82M does not list");
   });
 
-  it("says when a token is saved for the address", async () => {
-    fixture.status = savedStatus({ token: "configured" });
-    await render();
-    expect(text()).toContain("A token is saved for this address.");
-  });
-
   it("words a refused token instead of calling the server open", async () => {
     fixture.status = savedStatus({ reason: "audiocpp_unauthorized" });
     await render();

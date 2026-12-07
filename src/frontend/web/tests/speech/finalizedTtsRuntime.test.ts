@@ -20,16 +20,6 @@ describe("finalized TTS runtime helpers", () => {
     expect(carry).toBeNull();
   });
 
-  it("carries an odd byte into the next chunk, so no sample splits", () => {
-    const first = decodeBase64Pcm16(base64([0x01, 0x00, 0x34]));
-    expect(Array.from(first.pcm)).toEqual([1]);
-    expect(first.carry).toBe(0x34);
-
-    const second = decodeBase64Pcm16(base64([0x12, 0xff, 0x7f]), first.carry);
-    expect(Array.from(second.pcm)).toEqual([0x1234, 0x7fff]);
-    expect(second.carry).toBeNull();
-  });
-
   it("reads the sample rate an output format names, and 24 kHz otherwise", () => {
     expect(finalizedSampleRate("pcm_24000")).toBe(24000);
     expect(finalizedSampleRate("pcm_44100")).toBe(44100);

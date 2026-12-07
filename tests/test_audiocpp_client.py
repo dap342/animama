@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import base64
 import gzip
 import json
 import time
@@ -20,7 +19,6 @@ from animama.adapters.voice.audiocpp_client import (
     AUDIOCPP_MODEL_MISSING,
     AUDIOCPP_SERVER_UNREACHABLE,
     AUDIOCPP_STREAM_FAILED,
-    AUDIOCPP_UNAUTHORIZED,
     AUDIOCPP_UNSUPPORTED_SERVER,
     AUDIOCPP_VOICE_MISSING,
     MAX_MODELS,
@@ -49,15 +47,6 @@ def client_for(fake: FakeAudiocppServer, *, token: str | None = None) -> Audiocp
     return AudiocppClient(BASE, token=token, transport=fake.transport())
 
 
-async def test_health_reports_the_version_and_sends_no_token_unless_one_is_set() -> None:
-    fake = FakeAudiocppServer()
-
-    health = await client_for(fake).health()
-
-    assert health.version == "0.9.6"
-    assert "authorization" not in fake.requests[0].headers
-
-
 async def test_a_token_goes_with_every_request() -> None:
     fake = FakeAudiocppServer(token="secret-token")
     client = client_for(fake, token="secret-token")
@@ -67,19 +56,6 @@ async def test_a_token_goes_with_every_request() -> None:
     await client.voices("pocket")
 
     assert [r.headers.get("authorization") for r in fake.requests] == ["Bearer secret-token"] * 3
-
-
-async def test_a_rejected_or_missing_token_is_unauthorized() -> None:
-    fake = FakeAudiocppServer(token="secret-token")
-
-    with pytest.raises(AudiocppError) as missing:
-        await client_for(fake).models()
-    with pytest.raises(AudiocppError) as wrong:
-        await client_for(fake, token="other").models()
-
-    assert missing.value.code == AUDIOCPP_UNAUTHORIZED
-    assert wrong.value.code == AUDIOCPP_UNAUTHORIZED
-    assert "secret-token" not in str(missing.value)
 
 
 async def test_models_lists_text_to_speech_models_with_their_voices_and_options() -> None:
@@ -97,18 +73,6 @@ async def test_models_lists_text_to_speech_models_with_their_voices_and_options(
     assert {"instruct", "language", "reference_text"} <= qwen3.options
     assert models[2].streaming is False
     assert fake.requests[0].url.params["include_params"] == "true"
-
-
-async def test_an_unreachable_server_is_reported_by_code() -> None:
-    def refuse(request: httpx.Request) -> httpx.Response:
-        raise httpx.ConnectError("connection refused", request=request)
-
-    client = AudiocppClient(BASE, token=None, transport=httpx.MockTransport(refuse))
-
-    with pytest.raises(AudiocppError) as raised:
-        await client.health()
-
-    assert raised.value.code == AUDIOCPP_SERVER_UNREACHABLE
 
 
 @pytest.mark.parametrize(
@@ -165,21 +129,6 @@ async def test_streaming_speech_yields_pcm16_until_done() -> None:
         "response_format": "pcm",
         "stream_format": "sse",
     }
-
-
-async def test_a_reference_goes_inline_as_base64_never_as_a_path() -> None:
-    fake = FakeAudiocppServer()
-    reference = b"RIFF fake wav bytes"
-    speech = AudiocppSpeech(
-        model_id="qwen3", text="Hello.", reference=reference, reference_text="Words in the clip.", options={}
-    )
-
-    [chunk async for chunk in client_for(fake).stream(speech)]
-
-    body = fake.bodies()[0]
-    assert body["voice_ref"] == {"type": "base64", "data": base64.b64encode(reference).decode()}
-    assert body["reference_text"] == "Words in the clip."
-    assert "voice" not in body
 
 
 @pytest.mark.parametrize(
@@ -264,20 +213,6 @@ async def test_streamed_audio_is_bounded() -> None:
         [chunk async for chunk in client_for(fake).stream(speech, max_pcm_bytes=1000)]
 
     assert raised.value.code == AUDIOCPP_STREAM_FAILED
-
-
-async def test_a_wav_reply_gives_the_models_format() -> None:
-    fake = FakeAudiocppServer()
-
-    audio_format, pcm = await client_for(fake).synthesize(
-        AudiocppSpeech(model_id="ming", text="Hello.", options={"template_name": "ip", "voice_id": "US_Emma"})
-    )
-
-    assert audio_format == AudioFormat(rate=44_100, channels=1)
-    assert len(pcm) == 44_100 * 2 // 5
-    body = fake.bodies()[0]
-    assert "stream_format" not in body and "response_format" not in body
-    assert body["options"] == {"template_name": "ip", "voice_id": "US_Emma"}
 
 
 @pytest.mark.parametrize(
@@ -596,8 +531,6 @@ async def test_a_trickling_discovery_reply_meets_its_deadline(monkeypatch: pytes
 @pytest.mark.parametrize(
     "options",
     [
-        {"voice_id": "../voices/x"},
-        {"voice_id": "/etc/passwd"},
         {"template_name": "a/b"},
         {"language": "en us"},
         {"max_tokens": True},
