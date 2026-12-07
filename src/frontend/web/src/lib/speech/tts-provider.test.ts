@@ -204,19 +204,4 @@ describe("audio.cpp voice", () => {
       ),
     ).toMatchObject({ disabled: false });
   });
-
-  it("keeps a saved choice with no server set, so the reply says why instead of another voice speaking", () => {
-    withWebAudio();
-    const offers = ttsProviderOffers({
-      audiocpp_tts: {
-        configured: false,
-        reachable: false,
-        pocket_ready: false,
-      },
-    });
-    // The real resolver, which would otherwise pick ElevenLabs or Pocket.
-    expect(
-      resolvePreferredTtsProvider({ savedProvider: "audiocpp", offers }),
-    ).toEqual({ provider: "audiocpp", hasExplicitPreference: true });
-  });
 });

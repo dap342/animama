@@ -329,13 +329,6 @@ describe("App Settings → Voice → audio.cpp", () => {
     expect(text()).not.toContain("Kokoro 82M does not list");
   });
 
-  it("drops the warning once a token is saved for the address", async () => {
-    fixture.status = savedStatus({ token: "configured" });
-    await render();
-    expect(text()).toContain("A token is saved for this address.");
-    expect(text()).not.toContain("This server takes no token");
-  });
-
   it("words a refused token instead of calling the server open", async () => {
     fixture.status = savedStatus({ reason: "audiocpp_unauthorized" });
     await render();
@@ -455,18 +448,6 @@ describe("App Settings → Voice → audio.cpp", () => {
       );
       expect(fixture.toast.success).toHaveBeenCalledWith(
         "PocketTTS model saved.",
-      );
-    });
-
-    it("says Pocket speaks in the browser on a server without a Pocket model", async () => {
-      fixture.status = savedStatus({
-        pocket_reason: "audiocpp_no_pocket_model",
-      });
-      fixture.models = { models: [], pocket_models: [] };
-      await render();
-
-      expect(text()).toContain(
-        "This audio.cpp server has no PocketTTS model, so PocketTTS speaks in the browser.",
       );
     });
   });

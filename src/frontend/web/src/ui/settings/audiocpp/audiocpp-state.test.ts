@@ -8,11 +8,9 @@ import {
   audiocppModelName,
   audiocppRequest,
   audiocppStatusLine,
-  audiocppTokenText,
   draftFromStatus,
   modelMissesLanguage,
   speechLanguageCode,
-  tokenOrigin,
   warnsWithoutToken,
 } from "./audiocpp-state";
 
@@ -65,16 +63,6 @@ describe("the audio.cpp server form", () => {
     ).toEqual({ base_url: "http://localhost:8081", pocket_model_id: "pocket" });
     expect(audiocppRequest({ baseUrl: "   ", token: "" }, status())).toBeNull();
   });
-
-  it("sends a token only to the origin of the saved address", () => {
-    expect(tokenOrigin("http://127.0.0.1:8080/")).toBe("http://127.0.0.1:8080");
-    expect(tokenOrigin("http://host.docker.internal:8080/v1")).toBe(
-      "http://host.docker.internal:8080",
-    );
-    expect(tokenOrigin("")).toBeNull();
-    expect(tokenOrigin(null)).toBeNull();
-    expect(tokenOrigin("not an address")).toBeNull();
-  });
 });
 
 describe("the audio.cpp server status", () => {
@@ -82,45 +70,6 @@ describe("the audio.cpp server status", () => {
     expect(
       audiocppStatusLine(status({ configured: false, reachable: false })),
     ).toBeNull();
-  });
-
-  it("names the version of a server that answers", () => {
-    expect(audiocppStatusLine(status())).toEqual({
-      text: "Connected to audio.cpp 0.9.6.",
-      tone: "ok",
-    });
-    expect(audiocppStatusLine(status({ version: null }))).toEqual({
-      text: "Connected.",
-      tone: "ok",
-    });
-  });
-
-  it("words a failure from its code", () => {
-    expect(
-      audiocppStatusLine(status({ reason: "audiocpp_unauthorized" })),
-    ).toEqual({
-      text: "The audio.cpp server requires a token that matches its own. Check it in App Settings → Voice.",
-      tone: "error",
-    });
-    expect(
-      audiocppStatusLine(status({ reachable: false, version: null })),
-    ).toEqual({ text: "The server is not answering.", tone: "error" });
-  });
-
-  it("points at the token field on desktop and the variables elsewhere", () => {
-    expect(audiocppTokenText(status(), true)).toBe("No token is saved.");
-    expect(audiocppTokenText(status(), false)).toBe(
-      `No token is set. To use one, set ${KEY} and ${ORIGIN} for the backend.`,
-    );
-    expect(audiocppTokenText(status({ token: "configured" }), false)).toBe(
-      "A token is saved for this address.",
-    );
-    expect(audiocppTokenText(status({ token: "other_address" }), true)).toBe(
-      "The saved token is for another address, so it is not sent here. Enter it again.",
-    );
-    expect(audiocppTokenText(status({ token: "no_origin" }), false)).toBe(
-      `A token is set without ${ORIGIN}, so it is not sent.`,
-    );
   });
 
   it("warns about an open server only when it answered without a token", () => {

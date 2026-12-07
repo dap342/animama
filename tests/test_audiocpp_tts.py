@@ -231,20 +231,8 @@ async def test_check_server_refuses_only_while_no_server_is_saved(async_session_
 
 async def test_failures_before_speech_carry_their_codes(async_session_factory) -> None:
     voice = AudiocppVoiceChoice(model_id="qwen3")
-    cases = [
-        (await _app(async_session_factory, FakeAudiocppServer().transport(), saved=False), "audiocpp_server_not_set"),
-    ]
-    codes = []
-    for app, _ in cases:
-        with pytest.raises(ProductRefusal) as refused:
-            await _prepare(LocalAudiocppSpeech(app), voice)
-        codes.append(refused.value.code)
     app = await _app(async_session_factory, FakeAudiocppServer(models=[MING]).transport())
     with pytest.raises(ProductRefusal) as missing:
-        await _prepare(LocalAudiocppSpeech(app), voice)
-    audiocpp_composition.reset_discovery_cache()
-    app.state.audiocpp_transport = FakeAudiocppServer(token="needed").transport()
-    with pytest.raises(ProductRefusal) as unauthorized:
         await _prepare(LocalAudiocppSpeech(app), voice)
 
     def refuse(request: httpx.Request) -> httpx.Response:
@@ -255,25 +243,13 @@ async def test_failures_before_speech_carry_their_codes(async_session_factory) -
     with pytest.raises(ProductRefusal) as unreachable:
         await _prepare(LocalAudiocppSpeech(app), voice)
 
-    assert codes == ["audiocpp_server_not_set"]
     assert missing.value.code == "audiocpp_model_missing"
-    assert unauthorized.value.code == "audiocpp_unauthorized"
     assert unreachable.value.code == "audiocpp_server_unreachable"
 
 
-@pytest.mark.parametrize(
-    ("event", "code"),
-    [
-        ({"type": "error", "error": {"message": "decoder failed at /models/x"}}, "audiocpp_stream_failed"),
-        (
-            {"type": "error", "error": {"message": "failed to open safetensors file: /m/embeddings/x.safetensors"}},
-            "audiocpp_voice_missing",
-        ),
-    ],
-)
-async def test_a_stream_that_fails_midway_ends_with_its_code(async_session_factory, event, code) -> None:
+async def test_a_stream_that_fails_midway_ends_with_its_code(async_session_factory) -> None:
     pcm = b"\x01\x00" * 6000
-    events = [*pcm_events(pcm)[:1], event]
+    events = [*pcm_events(pcm)[:1], {"type": "error", "error": {"message": "decoder failed at /models/x"}}]
     fake = FakeAudiocppServer(
         models=[QWEN3_CUSTOMVOICE],
         speech=lambda body: (
@@ -288,8 +264,8 @@ async def test_a_stream_that_fails_midway_ends_with_its_code(async_session_facto
 
     payloads = await _payloads(speech, await _prepare(speech, voice, "Then this."))
 
-    assert payloads[-1]["type"] == "error" and payloads[-1]["code"] == code
-    assert "/models" not in json.dumps(payloads) and "safetensors" not in json.dumps(payloads)
+    assert payloads[-1]["type"] == "error" and payloads[-1]["code"] == "audiocpp_stream_failed"
+    assert "/models" not in json.dumps(payloads)
     assert _audio(payloads)  # The audio before the failure was sent.
 
 

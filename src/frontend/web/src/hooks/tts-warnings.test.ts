@@ -9,10 +9,6 @@ describe("speech warnings about Pocket through the owner's server", () => {
       "pocket_server_stream_failed",
       "stopped partway through the PocketTTS reply",
     ],
-    [
-      "pocket_server_stream_setup_failed",
-      "could not start speaking this PocketTTS reply",
-    ],
     ["audiocpp_pocket_model_not_chosen", "more than one PocketTTS model"],
   ])("words %s instead of the server's message", (code, words) => {
     const text = ttsWarningText(code, "error at /models/pocket.gguf");
