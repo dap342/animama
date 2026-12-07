@@ -111,6 +111,10 @@
     "audiocppModels": {
       "title": "Choose your audio.cpp models folder",
       "button": "Use This Folder"
+    },
+    "audiocppProgram": {
+      "title": "Choose the folder that holds audiocpp_server",
+      "button": "Use This Folder"
     }
   }
 }

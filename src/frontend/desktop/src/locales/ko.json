@@ -111,6 +111,10 @@
     "audiocppModels": {
       "title": "audio.cpp 모델 폴더 선택",
       "button": "이 폴더 사용"
+    },
+    "audiocppProgram": {
+      "title": "audiocpp_server가 있는 폴더 선택",
+      "button": "이 폴더 사용"
     }
   }
 }

@@ -11,6 +11,8 @@ const FOLDER = "/Users/owner/audio models";
 const SCAN = {
   schema_version: 1,
   config: "absent",
+  config_matches: false,
+  config_safe: true,
   default_backend: "metal",
   models: [
     {
@@ -81,6 +83,8 @@ describe("audio.cpp config from a picked folder", () => {
       cancelled: false,
       folderName: "audio models",
       config: "absent",
+      configMatches: false,
+      configSafe: true,
       models: [
         {
           id: "pocket",

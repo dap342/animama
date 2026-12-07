@@ -491,3 +491,53 @@ def test_a_hard_linked_voice_already_in_place_counts_as_present(voices_env) -> N
     voices = setup.voices_report(models, sources, replace=False)["pocket_packages"][0]["voices"]
 
     assert "eve" in voices["present"]
+
+
+# --- Phase 8: an existing config that already fits ------------------------------
+
+
+def test_the_scan_says_whether_an_existing_config_names_these_models(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(setup, "port_is_free", lambda port: True)
+    touch(tmp_path, KOKORO)
+    assert setup.scan_report(tmp_path)["config_matches"] is False
+
+    setup.write_report(tmp_path, backend="metal", replace=False)
+    assert setup.scan_report(tmp_path)["config_matches"] is True
+
+    touch(tmp_path, QWEN)
+    assert setup.scan_report(tmp_path)["config_matches"] is False
+    (tmp_path / setup.CONFIG_NAME).write_text("not json")
+    assert setup.scan_report(tmp_path)["config_matches"] is False
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"ui_management": True},
+        {"cors_origins": "*"},
+        {"ui": True},
+        {"frontend_listener": {"port": 9000}},
+        {"models_root": "/somewhere"},
+    ],
+)
+def test_a_config_that_opens_the_server_beyond_speech_is_not_safe(tmp_path, monkeypatch, extra) -> None:
+    monkeypatch.setattr(setup, "port_is_free", lambda port: True)
+    touch(tmp_path, KOKORO)
+    assert setup.scan_report(tmp_path)["config_safe"] is True
+    setup.write_report(tmp_path, backend="metal", replace=False)
+    assert setup.scan_report(tmp_path)["config_safe"] is True
+
+    path = tmp_path / setup.CONFIG_NAME
+    path.write_text(json.dumps({**json.loads(path.read_text()), **extra}))
+    report = setup.scan_report(tmp_path)
+
+    assert report["config_safe"] is False
+    assert report["config_matches"] is True  # the models still match; safety is separate
+
+
+def test_empty_unsafe_keys_are_safe_and_a_malformed_config_is_not(tmp_path) -> None:
+    touch(tmp_path, KOKORO)
+    (tmp_path / setup.CONFIG_NAME).write_text(json.dumps({"ui": False, "cors_origins": "", "models": []}))
+    assert setup.config_safe(tmp_path) is True
+    (tmp_path / setup.CONFIG_NAME).write_text("not json")
+    assert setup.config_safe(tmp_path) is False

@@ -207,92 +207,123 @@ export class AudiocppSetup {
     return this.exclusive(async () => {
       const folder = await this.dependencies.pickFolder();
       if (!folder) return { cancelled: true };
-      const document = report(await this.dependencies.run("scan", folder, []));
-      const config = document.config;
-      if (config !== "absent" && config !== "present" && config !== "refused")
-        invalid();
-      const scan: AudiocppFolderScan = {
-        cancelled: false,
-        folderName: path.basename(folder) || folder,
-        config,
-        models: list(document.models).map((item) => {
-          const model = record(item);
-          return {
-            id: text(model.id, MODEL_ID),
-            file: relative(model.file),
-            name: text(model.name),
-            variant: model.variant === null ? null : text(model.variant),
-          };
-        }),
-        skipped: list(document.skipped).map((item) => {
-          const skipped = record(item);
-          const reason = skipped.reason;
-          if (!SKIP_REASONS.includes(reason as (typeof SKIP_REASONS)[number]))
-            invalid();
-          return {
-            file: relative(skipped.file),
-            reason: reason as (typeof SKIP_REASONS)[number],
-          };
-        }),
-        truncated:
-          typeof document.truncated === "boolean"
-            ? document.truncated
-            : invalid(),
-        pocketPackages: pocketPackages(document.pocket_packages),
-      };
+      const scan = await this.scanFolder(folder);
       // Only a folder that scanned becomes the one later requests write into.
       this.folder = folder;
       return scan;
     });
   }
 
+  /**
+   * Scan a folder main holds, such as the server's models folder (D23). It
+   * never becomes Make a config's folder, so the two flows cannot cross.
+   */
+  async scanFolder(folder: string): Promise<AudiocppFolderScan> {
+    const document = report(await this.dependencies.run("scan", folder, []));
+    const config = document.config;
+    if (config !== "absent" && config !== "present" && config !== "refused")
+      invalid();
+    const scan: AudiocppFolderScan = {
+      cancelled: false,
+      folderName: path.basename(folder) || folder,
+      config,
+      configMatches:
+        typeof document.config_matches === "boolean"
+          ? document.config_matches
+          : invalid(),
+      configSafe:
+        typeof document.config_safe === "boolean"
+          ? document.config_safe
+          : invalid(),
+      models: list(document.models).map((item) => {
+        const model = record(item);
+        return {
+          id: text(model.id, MODEL_ID),
+          file: relative(model.file),
+          name: text(model.name),
+          variant: model.variant === null ? null : text(model.variant),
+        };
+      }),
+      skipped: list(document.skipped).map((item) => {
+        const skipped = record(item);
+        const reason = skipped.reason;
+        if (!SKIP_REASONS.includes(reason as (typeof SKIP_REASONS)[number]))
+          invalid();
+        return {
+          file: relative(skipped.file),
+          reason: reason as (typeof SKIP_REASONS)[number],
+        };
+      }),
+      truncated:
+        typeof document.truncated === "boolean"
+          ? document.truncated
+          : invalid(),
+      pocketPackages: pocketPackages(document.pocket_packages),
+    };
+    return scan;
+  }
+
   /** Write `animama-tts.json`; an existing one only with `replace`. */
   async writeConfig(request: unknown): Promise<AudiocppConfigResult> {
+    const valid = audiocppConfigRequest(request);
+    return this.exclusive(() => this.writeConfigIn(this.chosenFolder(), valid));
+  }
+
+  /** Write the config into a folder main holds (D23); validates like `writeConfig`. */
+  async writeConfigIn(
+    folder: string,
+    request: unknown,
+  ): Promise<AudiocppConfigResult> {
     const { backend, replace } = audiocppConfigRequest(request);
-    return this.exclusive(async () => {
-      const folder = this.chosenFolder();
-      const options = ["--backend", backend, ...(replace ? ["--replace"] : [])];
-      const document = report(
-        await this.dependencies.run("write", folder, options),
-      );
-      if (document.status === "exists") return { status: "exists" };
-      if (document.status !== "written" && document.status !== "replaced")
-        invalid();
-      const port = document.port;
-      if (
-        !Number.isInteger(port) ||
-        (port as number) < 1024 ||
-        (port as number) > 65535 ||
-        port === 8080
-      )
-        invalid();
-      const configPath = text(document.config_path);
-      if (!path.isAbsolute(configPath)) invalid();
-      return {
-        status: document.status,
-        port: port as number,
-        models: list(document.models).map((id) => text(id, MODEL_ID)),
-        commands: startCommands(this.dependencies.platform, configPath),
-      };
-    });
+    const options = ["--backend", backend, ...(replace ? ["--replace"] : [])];
+    const document = report(
+      await this.dependencies.run("write", folder, options),
+    );
+    if (document.status === "exists") return { status: "exists" };
+    if (document.status !== "written" && document.status !== "replaced")
+      invalid();
+    const port = document.port;
+    if (
+      !Number.isInteger(port) ||
+      (port as number) < 1024 ||
+      (port as number) > 65535 ||
+      port === 8080
+    )
+      invalid();
+    const configPath = text(document.config_path);
+    if (!path.isAbsolute(configPath)) invalid();
+    return {
+      status: document.status,
+      port: port as number,
+      models: list(document.models).map((id) => text(id, MODEL_ID)),
+      commands: startCommands(this.dependencies.platform, configPath),
+    };
   }
 
   /** Copy Animama's Pocket voices beside each Pocket model; different files only with `replace`. */
   async installVoices(
     request: unknown,
   ): Promise<{ pocketPackages: AudiocppPocketPackage[] }> {
+    const valid = audiocppVoicesRequest(request);
+    return this.exclusive(() =>
+      this.installVoicesIn(this.chosenFolder(), valid),
+    );
+  }
+
+  /** Copy the Pocket voices into a folder main holds (D23); validates like `installVoices`. */
+  async installVoicesIn(
+    folder: string,
+    request: unknown,
+  ): Promise<{ pocketPackages: AudiocppPocketPackage[] }> {
     const { replace } = audiocppVoicesRequest(request);
-    return this.exclusive(async () => {
-      const folder = this.chosenFolder();
-      const document = report(
-        await this.dependencies.run(
-          "voices",
-          folder,
-          replace ? ["--replace"] : [],
-        ),
-      );
-      return { pocketPackages: pocketPackages(document.pocket_packages) };
-    });
+    const document = report(
+      await this.dependencies.run(
+        "voices",
+        folder,
+        replace ? ["--replace"] : [],
+      ),
+    );
+    return { pocketPackages: pocketPackages(document.pocket_packages) };
   }
 
   private chosenFolder(): string {

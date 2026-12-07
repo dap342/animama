@@ -65,6 +65,7 @@ interface Window {
     readonly loginItem?: import("../../shared/desktop-runtime").LoginItemBridge;
     readonly menu?: import("../../shared/desktop-runtime").MenuBridge;
     readonly audiocppSetup?: import("../../shared/desktop-runtime").AudiocppSetupBridge;
+    readonly audiocppServer?: import("../../shared/desktop-runtime").AudiocppServerBridge;
     /** Main window on Windows: colors of the window buttons over the title strip. */
     readonly titleBar?: {
       setColors(colors: { color: string; symbolColor: string }): Promise<void>;

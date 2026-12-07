@@ -139,8 +139,8 @@ Renderer access to Electron goes through `window.animamaDesktop`, exposed by the
 sandboxed preload at `desktop/src/preload.cts`.
 
 API version 2 identifies the platform and window role and groups runtime,
-credential, feature-pack, update, login item, menu, audio.cpp setup,
-fullscreen, title bar, PiP, Quick Chat, shortcut and locale methods.
+credential, feature-pack, update, login item, menu, audio.cpp setup and
+server, fullscreen, title bar, PiP, Quick Chat, shortcut and locale methods.
 See `desktop/src/preload.cts` for the complete surface.
 
 The preload source uses `.cts` and is bundled to `dist/preload.cjs` after
@@ -165,6 +165,17 @@ picker and keeps the chosen folder, then runs the embedded runtime's
 `audiocpp-setup` command on it. Requests carry only a backend name and a
 replace flag, never a path; replies carry file names relative to the folder,
 the port and the start commands.
+The audio.cpp server (`desktop/src/main-process/audiocpp/server.ts`, ADR 0042
+decision 6) is the owner's own `audiocpp_server`, run while the app is open:
+- **Program:** found under Homebrew or on `PATH`, or chosen in main's picker.
+- **Launch:** started without a shell, through `spawnService` (inside the
+  process guard on Windows), with `--host 127.0.0.1`, a chosen `--port` and
+  `--no-ui`.
+- **Stop:** stopped before the runtime when the app quits.
+- **State:** settings and a leftover-process record in the profile's
+  `audiocpp-server.json`; output in its own bounded `audiocpp-server.log`.
+- **Requests:** only a backend and a replace flag for start, and a boolean for
+  Start with Animama.
 
 The application menu adds two items of its own to Electron's defaults
 (`application-menu.ts`): **Check for Updates…**, under About on macOS and in

@@ -103,9 +103,11 @@ Ownership and boundaries:
       risk). Code Review #1 found two blockers (PowerShell quoting, the start
       command's help); the repair recheck passed. The full pre-push suite
       passed after a type-only fix (`c7b3e263b`).
-- [ ] Phase 8: Start the owner's audio.cpp server from the desktop app (D23,
-      planned 2026-12-07). Waits for the owner's review of the section and its
-      decisions Q8.1–Q8.6.
+- [x] Phase 8: Start the owner's audio.cpp server from the desktop app (D23).
+      Planned and accepted with the recommended Q8.1–Q8.6 on 2026-12-07;
+      implemented the same day (high risk). Code Review #1 found three
+      blockers; the repair recheck passed. The full pre-push suite, the 0.9.7
+      contract test and the G2 steps wait for the owner.
 - [ ] Gates G2 and G3.
 
 ## Surprises & Discoveries
@@ -2213,6 +2215,76 @@ App Settings → Voice → audio.cpp on the desktop's main window:
 - Deleting the profile's `audiocpp-server.json` forgets the program and folder.
 - The server address and token stay in their current settings, so **Use a
   server I run myself** still works if the managed start is not wanted.
+
+#### Phase 8 results (2026-12-07)
+
+Implemented as planned, with these refinements:
+
+- **Explicit folders:** the server manager has its own models picker and
+  reaches Phase 7's scan, write and voice copy through main-only methods that
+  take its folder (`scanFolder`, `writeConfigIn`, `installVoicesIn`), so Make
+  a config's picked folder and the server's never cross.
+- **Saving the address:** an always-mounted app-shell component
+  (`DesktopAudiocppServerAddress`) saves the address of a running server,
+  whether Start server or Start with Animama started it. The settings panel
+  only shows it.
+- **Forced flags:** the command line also passes the owner's `--backend` and
+  an empty `--cors-origins`.
+- **Unsafe configs:** a config that sets the WebUI, its management, CORS, an
+  extra listener or a models root is never started. Start asks to replace it;
+  a restore fails with `config_unsafe`. The scan reports this as
+  `config_safe`.
+- **The owner's 0.9.7 release:** the reviewer read its source: the
+  command-line `--host`, `--port` and `--no-ui` override the config, and
+  `--help` prints the line the probe looks for.
+
+Checks on the final tree:
+- Python tests: 91 (setup, voices, runtime packaging); ruff and mypy clean.
+- Desktop: the full suite (737), including 22 server-manager tests that run a
+  fake server for real.
+- Web: settings and app tests (298); `pnpm check`; ESLint; Prettier.
+- `check_source.py`.
+
+Not run yet: the full pre-push suite (and its bundle-size measurement), the
+live contract test against 0.9.7 (the owner's release server on :8091 was left
+alone), a real start, and Windows (G3: `PATH` and CUDA DLL lookup under the
+guard).
+
+#### Code Review #1 Findings and Revisions
+
+- **P8-R1-F1 (blocker, fixed):** a Stop or quit while the folder was being
+  scanned still spawned the server, which outlived Animama on macOS. The
+  start now returns before spawning after any Stop, and a late Stop kills the
+  child. Tested.
+- **P8-R1-F2 (blocker, fixed):** an existing config's `ui_management` or
+  `cors_origins` survived the forced flags. Fixed with `config_safe`, the
+  `--cors-origins ""` flag and `config_unsafe`. Tested.
+- **P8-R1-F3 (blocker, fixed):** Start with Animama did not save the address,
+  and a restore could race a dying leftover for the port. Fixed by the
+  app-shell address sync and by waiting for the leftover to exit before
+  SIGKILL. Tested.
+- **Non-blocking, fixed:**
+  - Stop is usable whatever else is busy.
+  - The folders no longer cross.
+  - `scan()` is not exclusive.
+  - The first status read no longer overwrites a newer event.
+  - A failed token save fails the start (`audiocpp_token_not_stored`).
+  - No transient `server_exited` on a failed start.
+  - Docs and the docstring are corrected; the hook is renamed.
+- **Non-blocking, declined:**
+  - `running` stays set after a crash, so the next launch retries.
+  - Programs found under Homebrew or on `PATH` are not `--help`-probed.
+  - A managed server's token replaces the single token slot.
+
+#### Code Review #2 Findings and Revisions
+
+The repair recheck passed: all three blockers resolved, no new blocker. Of its
+minor notes, two are revised:
+- Stop can end a start still waiting for the server.
+- A failed token overwrite (`error` set) also fails the start.
+
+The ADR's amendment line now names decision 5.
+
 
 ## Final integration review
 

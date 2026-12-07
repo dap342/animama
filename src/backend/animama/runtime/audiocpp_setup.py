@@ -16,7 +16,8 @@ frozen runtime's ``audiocpp-setup`` command with a folder the owner picked, and
   identical file is left alone and a different one is kept unless replacing
   was asked for. Links are refused throughout.
 
-Animama never starts, builds or downloads audio.cpp or its models (D20).
+Animama never builds or downloads audio.cpp or its models (D20); the desktop
+app may start the owner's own server with a config this module wrote (D23).
 Standard library only, so the script runs with a plain ``python3``; the family
 table is read only when scanning.
 """
@@ -330,11 +331,12 @@ def port_is_free(port: int) -> bool:
     return True
 
 
-def choose_port(is_free: Any = port_is_free) -> int:
+def choose_port(is_free: Any = None) -> int:
     """The first free loopback port from ``FIRST_PORT``, never one of ``AVOIDED_PORTS``."""
 
+    check = is_free or port_is_free  # looked up per call, so tests can replace it
     for port in range(FIRST_PORT, FIRST_PORT + PORT_TRIES):
-        if port not in AVOIDED_PORTS and is_free(port):
+        if port not in AVOIDED_PORTS and check(port):
             return port
     raise SetupError("no free port for the server", "no_free_port")
 
@@ -390,6 +392,53 @@ def config_state(models_dir: Path) -> str:
     except OSError as exc:
         raise SetupError(f"cannot read {target}: {exc.strerror or exc}", "folder_invalid") from exc
     return "present" if stat.S_ISREG(info.st_mode) and not is_link(info) else "refused"
+
+
+def config_matches(models_dir: Path, models: Iterable[ModelFile]) -> bool:
+    """Whether an existing ``animama-tts.json`` names exactly these model files.
+
+    The desktop app starts the server with an existing config that matches, and
+    asks before replacing one that does not (D23). An unreadable or malformed
+    config does not match.
+    """
+
+    target = _real_directory(models_dir, "folder_invalid") / CONFIG_NAME
+    try:
+        with open_regular(target, single_link=False) as stream:
+            raw = stream.read(1024 * 1024 + 1)
+        document = json.loads(raw) if len(raw) <= 1024 * 1024 else None
+    except (SetupError, OSError, ValueError):
+        return False
+    entries = document.get("models") if isinstance(document, dict) else None
+    if not isinstance(entries, list):
+        return False
+    paths = {entry.get("path") for entry in entries if isinstance(entry, dict)}
+    return paths == {model.relative for model in models}
+
+
+# Config keys that open the server beyond speech: its WebUI, model management
+# (loads models by host path, installs packages), CORS and extra listeners. The
+# command line cannot turn all of them off, so Animama never starts a config
+# that sets them (D23).
+UNSAFE_CONFIG_KEYS = ("ui", "ui_management", "cors_origins", "frontend_listener", "models_root")
+
+
+def config_safe(models_dir: Path) -> bool:
+    """Whether an existing ``animama-tts.json`` leaves every unsafe key unset or empty.
+
+    No config is safe; an unreadable or malformed one is not.
+    """
+
+    target = _real_directory(models_dir, "folder_invalid") / CONFIG_NAME
+    if not os.path.lexists(target):
+        return True
+    try:
+        with open_regular(target, single_link=False) as stream:
+            raw = stream.read(1024 * 1024 + 1)
+        document = json.loads(raw) if len(raw) <= 1024 * 1024 else None
+    except (SetupError, OSError, ValueError):
+        return False
+    return isinstance(document, dict) and not any(document.get(key) for key in UNSAFE_CONFIG_KEYS)
 
 
 def write_config(models_dir: Path, config: Mapping[str, Any], *, replace: bool) -> tuple[str, Path]:
@@ -769,6 +818,8 @@ def scan_report(models_dir: Path, sources: VoiceSources | None = None) -> dict[s
     return {
         "schema_version": SCHEMA_VERSION,
         "config": config_state(root),
+        "config_matches": config_matches(root, result.models),
+        "config_safe": config_safe(root),
         "default_backend": default_backend(),
         "models": [
             {
@@ -835,6 +886,8 @@ __all__ = [
     "build_config",
     "check",
     "choose_port",
+    "config_matches",
+    "config_safe",
     "config_state",
     "copy_verified",
     "default_backend",

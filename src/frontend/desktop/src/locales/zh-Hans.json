@@ -111,6 +111,10 @@
     "audiocppModels": {
       "title": "选择 audio.cpp 模型文件夹",
       "button": "使用此文件夹"
+    },
+    "audiocppProgram": {
+      "title": "选择包含 audiocpp_server 的文件夹",
+      "button": "使用此文件夹"
     }
   }
 }

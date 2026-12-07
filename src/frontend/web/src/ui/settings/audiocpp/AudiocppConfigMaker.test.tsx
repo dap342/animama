@@ -7,11 +7,8 @@ import type {
   AudiocppSetupBridge,
 } from "../../../../../shared/desktop-runtime";
 
-import {
-  AudiocppConfigMaker,
-  audiocppSetupErrorCode,
-  voicesByState,
-} from "./AudiocppConfigMaker";
+import { AudiocppConfigMaker } from "./AudiocppConfigMaker";
+import { audiocppSetupErrorCode, voicesByState } from "./audiocpp-folder";
 
 const fixture = vi.hoisted(() => ({
   platform: "desktop" as "desktop" | "web",
@@ -90,6 +87,8 @@ const SCAN: AudiocppFolderScan = {
   cancelled: false,
   folderName: "audio models",
   config: "absent",
+  configMatches: false,
+  configSafe: true,
   models: [
     {
       id: "pocket",

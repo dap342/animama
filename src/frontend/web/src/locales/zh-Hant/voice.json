@@ -68,6 +68,35 @@
         "generic": "無法建立設定檔。"
       }
     },
+    "runner": {
+      "title": "執行 audio.cpp",
+      "program": "audio.cpp",
+      "programMissing": "找不到。請用 Homebrew（brew install audio-cpp）安裝，或選擇包含 audiocpp_server 的資料夾。",
+      "homebrew": "{{folder}}（Homebrew）",
+      "models": "模型資料夾",
+      "modelsMissing": "尚未選擇。請用 audio.cpp 的模型管理工具取得模型，然後選擇其資料夾。",
+      "choose": "選擇…",
+      "start": "啟動伺服器",
+      "stop": "停止伺服器",
+      "starting": "正在啟動… 第一次回覆會等待模型載入。",
+      "running": "Animama 開啟期間在連接埠 {{port}} 上執行。",
+      "stopped": "未執行。",
+      "autostart": "隨 Animama 啟動",
+      "selfRun": "使用我自己執行的伺服器",
+      "replaceDescription": "此資料夾中的 animama-tts.json 指定了其他模型，或開啟了 Animama 不會啟動的設定。Animama 會以適用於此處所列模型的設定檔取代它。",
+      "failed": {
+        "audiocpp_program_missing": "找不到 audiocpp_server。請安裝 audio.cpp 或選擇其資料夾。",
+        "audiocpp_program_invalid": "該資料夾中沒有 Animama 可以執行的 audiocpp_server。",
+        "audiocpp_program_blocked": "macOS 封鎖了 audiocpp_server。請在「系統設定 → 隱私權與安全性」中允許它，然後重新啟動。",
+        "audiocpp_models_missing": "請先選擇模型資料夾。",
+        "port_in_use": "另一個程式佔用了伺服器的連接埠。再次啟動會使用其他連接埠。",
+        "server_exited": "伺服器已停止。其記錄檔 audiocpp-server.log 在 Animama 的記錄檔資料夾中。",
+        "health_timeout": "伺服器在一分鐘內沒有回應。",
+        "generic": "伺服器無法啟動。",
+        "config_unsafe": "此資料夾中的 animama-tts.json 開啟了 audio.cpp 的網頁介面、模型管理或跨站存取，因此 Animama 沒有啟動它。從這裡啟動伺服器即可取代設定檔。",
+        "audiocpp_token_not_stored": "伺服器需要權杖，但 Animama 無法儲存它。請重新啟動。"
+      }
+    },
     "models": {
       "choosePerAnima": "請在每個 Anima 的「語音」區段為其選擇模型和語音。",
       "empty": "該伺服器沒有文字轉語音模型。請在其設定中新增一個。",
@@ -97,7 +126,7 @@
       "addressHelp": "這台電腦上的 audio.cpp 伺服器：localhost 或回送位址，在 Docker 中則使用 host.docker.internal。",
       "connected": "已連線。",
       "connectedVersion": "已連線到 audio.cpp {{version}}。",
-      "description": "Animama 可以使用你在這台電腦上執行的 audio.cpp 伺服器說話。它不會啟動或下載伺服器。",
+      "description": "Animama 可以使用這台電腦上的 audio.cpp 說話。它不會下載 audio.cpp 或其模型。",
       "forget": "移除伺服器",
       "forgotten": "已移除 audio.cpp 伺服器。",
       "guide": "執行方法",

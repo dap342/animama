@@ -21,6 +21,8 @@ const ORIGIN = "ANIMAMA_CONNECTION_AUDIOCPP_ORIGIN";
 
 const fixture = vi.hoisted(() => ({
   desktop: true,
+  /** The desktop's audio.cpp server bridge (D23), on the main window only. */
+  server: null as null | Record<string, unknown>,
   offered: true,
   status: null as unknown as PyAudiocppStatus,
   models: { models: [], pocket_models: [] } as PyAudiocppModels,
@@ -65,6 +67,9 @@ vi.mock("@/platform/RuntimePlatformProvider", () => ({
           isDesktop: true,
           desktopBridge: {
             credentials: { list: async () => [], apply: fixture.apply },
+            ...(fixture.server
+              ? { windowRole: "main", audiocppServer: fixture.server }
+              : {}),
           },
         }
       : { kind: "web", isDesktop: false },
@@ -213,6 +218,7 @@ const tokenField = () =>
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   fixture.desktop = true;
+  fixture.server = null;
   fixture.offered = true;
   fixture.status = savedStatus();
   fixture.models = { models: [], pocket_models: [] };
@@ -376,6 +382,35 @@ describe("App Settings → Voice → audio.cpp", () => {
     );
     // The token is never shown again.
     expect(tokenField()!.value).toBe("");
+  });
+
+  it("puts the runner first and the address form under a self-run section", async () => {
+    const running = {
+      available: true,
+      state: "running",
+      port: 8091,
+      code: null,
+      program: { source: "homebrew", folder: "/opt/homebrew/bin" },
+      models: "models",
+      autostart: true,
+      defaultBackend: "metal",
+      backend: "metal",
+      tokenRequired: false,
+    };
+    fixture.server = {
+      status: vi.fn(async () => running),
+      scan: vi.fn(async () => null),
+      onStatus: vi.fn(() => () => undefined),
+    };
+    await render();
+    await settle();
+
+    expect(text()).toContain("Running on port 8091 while Animama is open.");
+    expect(container.querySelector("details > summary")?.textContent).toBe(
+      "Use a server I run myself",
+    );
+    // Saving the started server's address is the app shell's job, not this panel's.
+    expect(fixture.update).not.toHaveBeenCalled();
   });
 
   it("forgets the server and the token saved for it", async () => {

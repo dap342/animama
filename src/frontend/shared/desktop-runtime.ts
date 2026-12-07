@@ -199,6 +199,10 @@ export type AudiocppFolderScan = {
   /** The folder's own name, for display. */
   folderName: string;
   config: "absent" | "present" | "refused";
+  /** Whether an existing config names exactly the models found. */
+  configMatches: boolean;
+  /** Whether an existing config leaves the WebUI, its management and CORS off. */
+  configSafe: boolean;
   models: {
     id: string;
     file: string;
@@ -236,6 +240,56 @@ export type AudiocppSetupBridge = {
   installVoices(request: {
     replace: boolean;
   }): Promise<{ pocketPackages: AudiocppPocketPackage[] }>;
+};
+/** Where the `audiocpp_server` Animama would run came from. */
+export type AudiocppProgramSource = "homebrew" | "path" | "chosen";
+/**
+ * The owner's audio.cpp server as the desktop app runs it (spec #962 D23).
+ * Paths stay in main: `folder` is the program's folder and `models` the models
+ * folder's name, both only for display. `code` names why it is not running.
+ */
+export type AudiocppServerStatus =
+  | { available: false }
+  | {
+      available: true;
+      state: "stopped" | "starting" | "running" | "failed";
+      port: number | null;
+      code: string | null;
+      program: { source: AudiocppProgramSource; folder: string } | null;
+      models: string | null;
+      autostart: boolean;
+      /** `metal` on macOS; elsewhere the owner chooses. */
+      defaultBackend: AudiocppBackend | null;
+      /** The backend last started with, to preselect the owner's choice. */
+      backend: AudiocppBackend | null;
+      /** Whether the running server requires the token Animama gave it. */
+      tokenRequired: boolean;
+    };
+export type AudiocppStartResult =
+  | { outcome: "started" | "failed"; status: AudiocppServerStatus }
+  /** The folder's config names other models; ask before replacing it. */
+  | { outcome: "config_outdated" };
+/** Main-window only (D23): run the audio.cpp the owner installed. No method takes a path. */
+export type AudiocppServerBridge = {
+  status(): Promise<AudiocppServerStatus>;
+  chooseProgram(): Promise<AudiocppServerStatus>;
+  chooseModels(): Promise<{
+    status: AudiocppServerStatus;
+    scan: AudiocppFolderScan | null;
+  }>;
+  /** Scan the saved models folder again; `null` without one. */
+  scan(): Promise<AudiocppFolderScan | null>;
+  /** Copy Animama's Pocket voices into the server's models folder. */
+  installVoices(request: {
+    replace: boolean;
+  }): Promise<{ pocketPackages: AudiocppPocketPackage[] }>;
+  start(request: {
+    backend: AudiocppBackend;
+    replace: boolean;
+  }): Promise<AudiocppStartResult>;
+  stop(): Promise<AudiocppServerStatus>;
+  setAutostart(enabled: boolean): Promise<AudiocppServerStatus>;
+  onStatus(callback: (status: AudiocppServerStatus) => void): () => void;
 };
 /** Application-menu items that act in the main window's web app. */
 export type MenuCommand = "check-for-updates" | "import-anima";

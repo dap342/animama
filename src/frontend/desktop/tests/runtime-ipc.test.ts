@@ -518,6 +518,97 @@ describe("privileged runtime IPC", () => {
     expect(setup.chooseFolder).toHaveBeenCalledOnce();
   });
 
+  it("runs the audio.cpp server only for the main window, with validated choices and no paths", async () => {
+    await expect(invoke("audiocpp-server:status", main.event)).resolves.toEqual(
+      { available: false },
+    );
+    await expect(invoke("audiocpp-server:stop", main.event)).rejects.toThrow(
+      "feature_unavailable",
+    );
+    const stopped = { available: false } as const;
+    const server = {
+      status: vi.fn(() => stopped),
+      chooseProgram: vi.fn(async () => stopped),
+      chooseModels: vi.fn(async () => ({ status: stopped, scan: null })),
+      scan: vi.fn(async () => null),
+      installVoices: vi.fn(async () => ({ pocketPackages: [] })),
+      start: vi.fn(async () => ({ outcome: "config_outdated" }) as const),
+      stop: vi.fn(async () => stopped),
+      setAutostart: vi.fn(() => stopped),
+    };
+    operations.audiocppServer = server;
+
+    await expect(
+      invoke("audiocpp-server:start", main.event, {
+        backend: "vulkan",
+        replace: true,
+      }),
+    ).resolves.toEqual({ outcome: "config_outdated" });
+    expect(server.start).toHaveBeenCalledWith({
+      backend: "vulkan",
+      replace: true,
+    });
+    await invoke("audiocpp-server:install-voices", main.event, {
+      replace: true,
+    });
+    expect(server.installVoices).toHaveBeenCalledWith({ replace: true });
+    await expect(
+      invoke("audiocpp-server:install-voices", main.event, {
+        replace: true,
+        folder: "/tmp/models",
+      }),
+    ).rejects.toThrow("ipc_arguments_invalid");
+    await invoke("audiocpp-server:set-autostart", main.event, false);
+    expect(server.setAutostart).toHaveBeenCalledWith(false);
+    for (const channel of [
+      "choose-program",
+      "choose-models",
+      "scan",
+      "stop",
+    ] as const)
+      await invoke(`audiocpp-server:${channel}`, main.event);
+
+    // The program and models come only from main's pickers.
+    for (const invalid of [
+      { backend: "metal", replace: false, program: "/tmp/audiocpp_server" },
+      { backend: "metal" },
+      "/tmp/models",
+    ])
+      await expect(
+        invoke("audiocpp-server:start", main.event, invalid),
+      ).rejects.toThrow("ipc_arguments_invalid");
+    await expect(
+      invoke("audiocpp-server:choose-program", main.event, "/tmp"),
+    ).rejects.toThrow("ipc_arguments_invalid");
+    await expect(
+      invoke("audiocpp-server:set-autostart", main.event, "yes"),
+    ).rejects.toThrow("ipc_arguments_invalid");
+    expect(server.start).toHaveBeenCalledOnce();
+
+    const companion = caller(4, "http://127.0.0.1:41234/desktop/pip/a");
+    for (const event of [recovery.event, companion.event])
+      await expect(
+        invoke("audiocpp-server:start", event, {
+          backend: "metal",
+          replace: false,
+        }),
+      ).rejects.toThrow("ipc_caller_rejected");
+    expect(server.start).toHaveBeenCalledOnce();
+  });
+
+  it("sends the audio.cpp server's status to the main window only", () => {
+    const status = { available: false } as const;
+    callers.broadcastAudiocppServer(status);
+    expect(main.contents.send).toHaveBeenCalledWith(
+      "animama:audiocpp-server:status-changed",
+      status,
+    );
+    expect(recovery.contents.send).not.toHaveBeenCalledWith(
+      "animama:audiocpp-server:status-changed",
+      status,
+    );
+  });
+
   it("hands a menu command only to the main window's app, once", async () => {
     await expect(invoke("menu:take", main.event)).resolves.toBeNull();
     const takeMenuCommand = vi

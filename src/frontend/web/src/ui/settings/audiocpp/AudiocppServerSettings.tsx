@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -15,6 +15,7 @@ import type {
 } from "@animama/runtime-contracts/api-types";
 import { conversationLocale } from "@/lib/speech/speech-language";
 import { cn } from "@/lib/utils";
+import { useDesktopAudiocppServer } from "@/hooks/useDesktopAudiocppServer";
 import { useRuntimePlatform } from "@/platform/RuntimePlatformProvider";
 import {
   useAudiocppModels,
@@ -48,6 +49,7 @@ import type {
 import { credentialTarget } from "../../../../../shared/desktop-runtime";
 
 import { AudiocppConfigMaker } from "./AudiocppConfigMaker";
+import { AudiocppServerRunner } from "./AudiocppServerRunner";
 import {
   AUDIOCPP_ADDRESS_EXAMPLE,
   AUDIOCPP_GUIDE_URL,
@@ -313,11 +315,26 @@ export function AudiocppServerSettings({ disabled }: { disabled: boolean }) {
   const invalidate = useInvalidateAudiocpp();
   const [draft, setDraft] = useState<AudiocppDraft | null>(null);
   const [saving, setSaving] = useState(false);
+  const managed = useDesktopAudiocppServer();
 
   // Start from the saved settings once they load; later refetches keep edits.
   useEffect(() => {
     if (status.data && !draft) setDraft(draftFromStatus(status.data));
   }, [draft, status.data]);
+
+  // When the saved address changes elsewhere (a server Animama started, D23),
+  // the field follows unless the owner is editing it.
+  const savedBase = status.data?.base_url ?? "";
+  const shownBase = useRef(savedBase);
+  useEffect(() => {
+    const previous = shownBase.current;
+    shownBase.current = savedBase;
+    setDraft((current) =>
+      current && current.baseUrl === previous && !current.token
+        ? { ...current, baseUrl: savedBase }
+        : current,
+    );
+  }, [savedBase]);
 
   if (!offered) return null;
   if (status.isError)
@@ -408,11 +425,9 @@ export function AudiocppServerSettings({ disabled }: { disabled: boolean }) {
     setSaving(false);
   };
 
-  return (
-    <div className="flex flex-col gap-3 py-1">
-      <p className="text-muted-foreground text-xs">
-        {t("audiocpp.server.description")} <AudiocppGuideLink />
-      </p>
+  // Make a config and the address form, for a server the owner runs (D22).
+  const selfRun = (
+    <>
       <AudiocppConfigMaker
         disabled={busy}
         // Filled, not saved: the owner saves once the server runs.
@@ -524,6 +539,38 @@ export function AudiocppServerSettings({ disabled }: { disabled: boolean }) {
           </Button>
         </div>
       </form>
+    </>
+  );
+
+  return (
+    <div className="flex flex-col gap-3 py-1">
+      <p className="text-muted-foreground text-xs">
+        {t("audiocpp.server.description")} <AudiocppGuideLink />
+      </p>
+      {managed.server && managed.status ? (
+        <>
+          <AudiocppServerRunner
+            server={managed.server}
+            status={managed.status}
+            disabled={busy}
+          />
+          {/* An owner-run server keeps the address form; open while one is saved. */}
+          <details
+            className="space-y-3"
+            open={
+              (saved.configured && managed.status.state !== "running") ||
+              undefined
+            }
+          >
+            <summary className="cursor-pointer text-xs font-medium">
+              {t("audiocpp.runner.selfRun")}
+            </summary>
+            {selfRun}
+          </details>
+        </>
+      ) : (
+        selfRun
+      )}
       <ServerModels status={saved} />
     </div>
   );
