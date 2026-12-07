@@ -40,12 +40,8 @@
       "copied": "コマンドをコピーしました。",
       "copyFailed": "コマンドをコピーできませんでした。",
       "voices": {
-        "offer": "Animama の PocketTTS 音声は、サーバーが話せるように Pocket モデルの横の embeddings/ に置きます。",
         "copy": "PocketTTS 音声をコピー",
         "missing_other": "サーバーにまだない音声が {{count}} 個あります。",
-        "installed_other": "{{count}} 個の音声をコピーしました。",
-        "present_other": "{{count}} 個の音声はすでにあります。",
-        "unavailable_other": "{{count}} 個の音声は Animama でダウンロードされていないため、引き続きブラウザーで話します。",
         "different": "Animama のものと異なるため、そのままにしました: {{voices}}",
         "refused": "通常のファイルではないため、そのままにしました: {{voices}}",
         "failed": "コピーできませんでした: {{voices}}",
@@ -116,10 +112,7 @@
     "pocket": {
       "choose": "モデルを選択",
       "model": "PocketTTS のモデル",
-      "saved": "PocketTTS のモデルを保存しました。",
-      "speaksWith": "PocketTTS はこのサーバーの {{model}} で話します。",
-      "title": "PocketTTS",
-      "voices": "同じ声で話せるように、Animama の PocketTTS 音声をサーバーにインストールしてください。サーバーにない音声はブラウザーで話します。"
+      "saved": "PocketTTS のモデルを保存しました。"
     },
     "server": {
       "address": "サーバーのアドレス",
@@ -132,7 +125,6 @@
       "guide": "実行方法",
       "loadFailed": "audio.cpp の設定を読み込めませんでした。",
       "notAnswering": "サーバーが応答していません。",
-      "noTokenWarning": "このサーバーはトークンを求めないため、このコンピューター上のどのプログラムや Web ページからも使えます。トークンを必須にする方法はガイドを参照してください。",
       "opensInBrowser": "（ブラウザーで開きます）",
       "saved": "audio.cpp サーバーを保存しました。"
     },

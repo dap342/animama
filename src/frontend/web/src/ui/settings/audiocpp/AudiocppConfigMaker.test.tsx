@@ -317,10 +317,8 @@ describe("Make a config", () => {
     await click("Make a config…");
 
     expect(text()).toContain("2 voices are not on the server yet.");
-    expect(text()).toContain("1 voice is not downloaded in Animama");
     await click("Copy Pocket voices");
     expect(installVoices).toHaveBeenCalledWith({ replace: false });
-    expect(text()).toContain("Copied 1 voice.");
     expect(text()).toContain("Different from Animama's, left in place: Eve");
 
     await click("Replace different files…");

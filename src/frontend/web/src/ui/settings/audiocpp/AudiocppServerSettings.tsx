@@ -62,7 +62,6 @@ import {
   draftFromStatus,
   modelMissesLanguage,
   tokenOrigin,
-  warnsWithoutToken,
   type AudiocppDraft,
 } from "./audiocpp-state";
 
@@ -160,8 +159,8 @@ function ModelRow({ model }: { model: PyAudiocppModel }) {
 
 /**
  * Which of the server's Pocket models Pocket TTS speaks through (spec R2,
- * P14): the only one, or the one the owner chooses when there are several.
- * Without one, or with the chosen one gone, Pocket TTS speaks in the browser.
+ * P14): the only one needs no choice, so this shows only with several or with
+ * the chosen one gone. Without one, Pocket TTS speaks in the browser.
  */
 function PocketModelChoice({
   status,
@@ -181,6 +180,7 @@ function PocketModelChoice({
         : undefined;
   const choosable = pocketModels.length > 1 || (chosenId !== null && !current);
   const reason = audiocppReasonText(status.pocket_reason);
+  if (!choosable) return null;
   const choose = async (modelId: string) => {
     if (!status.base_url || modelId === chosenId) return;
     try {
@@ -194,9 +194,8 @@ function PocketModelChoice({
     }
   };
   return (
-    <section className="space-y-1 pt-2">
-      <h4 className="text-sm font-medium">{t("audiocpp.pocket.title")}</h4>
-      {choosable && pocketModels.length > 0 ? (
+    <div className="space-y-1">
+      {pocketModels.length > 0 ? (
         <div className="flex items-center justify-between gap-4">
           <label htmlFor="audiocpp-pocket-model" className="text-sm">
             {t("audiocpp.pocket.model")}
@@ -226,23 +225,12 @@ function PocketModelChoice({
           </Select>
         </div>
       ) : null}
-      {current ? (
-        <>
-          <p className="text-muted-foreground text-xs" role="status">
-            {t("audiocpp.pocket.speaksWith", {
-              model: audiocppModelName(current),
-            })}
-          </p>
-          <p className="text-muted-foreground text-xs">
-            {t("audiocpp.pocket.voices")} <AudiocppGuideLink />
-          </p>
-        </>
-      ) : reason ? (
+      {!current && reason ? (
         <p className="text-warning text-xs" role="status">
           {reason}
         </p>
       ) : null}
-    </section>
+    </div>
   );
 }
 
@@ -261,33 +249,32 @@ function ServerModels({ status }: { status: PyAudiocppStatus }) {
       </p>
     );
   if (!models.data) return null;
-  const listed = models.data.models;
+  // Pocket models are listed like the rest; Pocket TTS, not an Anima, speaks with them.
+  const listed = [...models.data.models, ...models.data.pocket_models];
   return (
-    <>
+    <section className="space-y-1 pt-2">
+      <h4 className="text-sm font-medium">{t("audiocpp.models.title")}</h4>
+      {listed.length === 0 ? (
+        <p className="text-muted-foreground text-xs">
+          {t("audiocpp.models.empty")}
+        </p>
+      ) : (
+        <>
+          <p className="text-muted-foreground text-xs">
+            {t("audiocpp.models.choosePerAnima")}
+          </p>
+          <ul className="divide-border divide-y">
+            {listed.map((model) => (
+              <ModelRow key={model.id} model={model} />
+            ))}
+          </ul>
+        </>
+      )}
       <PocketModelChoice
         status={status}
         pocketModels={models.data.pocket_models}
       />
-      <section className="space-y-1 pt-2">
-        <h4 className="text-sm font-medium">{t("audiocpp.models.title")}</h4>
-        {listed.length === 0 ? (
-          <p className="text-muted-foreground text-xs">
-            {t("audiocpp.models.empty")}
-          </p>
-        ) : (
-          <>
-            <p className="text-muted-foreground text-xs">
-              {t("audiocpp.models.choosePerAnima")}
-            </p>
-            <ul className="divide-border divide-y">
-              {listed.map((model) => (
-                <ModelRow key={model.id} model={model} />
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
-    </>
+    </section>
   );
 }
 
@@ -505,11 +492,6 @@ export function AudiocppServerSettings({ disabled }: { disabled: boolean }) {
         {saved.configured ? (
           <p className="text-muted-foreground text-xs">
             {audiocppTokenText(saved, vault !== null)}
-          </p>
-        ) : null}
-        {warnsWithoutToken(saved) ? (
-          <p className="text-warning text-xs">
-            {t("audiocpp.server.noTokenWarning")}
           </p>
         ) : null}
         <div className="flex flex-wrap items-center justify-end gap-2">

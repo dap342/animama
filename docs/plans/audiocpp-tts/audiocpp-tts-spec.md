@@ -84,9 +84,9 @@ Exclude:
   vault on desktop and in the server environment on self-host, never in the
   database, and never sent to the browser or logged.
 - The settings show whether the server is reachable, its audio.cpp version and
-  its text-to-speech models. They warn that a server without a token can be
-  used by any website open in the browser while it runs, and link to the
-  guidance.
+  its text-to-speech models, and link to the guidance, which explains that a
+  server without a token can be used by any website open in the browser while
+  it runs.
 - Only the backend connects to the server. The browser never does.
 - With no server set, the audio.cpp provider is not offered and Pocket runs in
   the browser, as today.
@@ -192,8 +192,8 @@ Exclude:
   sizes and durations are bounded, and malformed audio fails the reply's
   speech only.
 - **Exposure is the owner's choice:** a server without a token is open to web
-  pages while it runs. Animama warns but does not refuse it, since the owner
-  chose to run it.
+  pages while it runs. Animama does not refuse it, since the owner chose to
+  run it; the guidance explains the exposure.
 - **No change to what ships:** the desktop runtime's native components,
   licence inventory, notices and size stay unchanged. No new dependency is
   expected; the backend already has `httpx`.

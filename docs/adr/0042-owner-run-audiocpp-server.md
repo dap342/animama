@@ -10,7 +10,8 @@
   [issue #962](https://github.com/raymond-van/animama/issues/962))
 - Decision basis: D20 and D21, and plan decisions P19 and P21.
 - Amended: 2026-12-05 with D22 (decision 5) and plan decisions P24 and P25;
-  2026-12-07 with D23 (decisions 1, 5 and 6, Consequences).
+  2026-12-07 with D23 (decisions 1, 5 and 6, Consequences) and plan decision
+  P26 (decision 2).
 
 ## Context
 
@@ -49,9 +50,8 @@ final desktop release.
    `bearer_auth` gets its token from the desktop vault or, on self-hosted web,
    the backend's environment. It is sent only to the origin it was saved for,
    and is never logged, returned to the browser or stored in the database.
-   While a server answers without one, App Settings warns that any program or
-   web page on this computer can use it, and the guide shows how to require
-   one.
+   The guide explains that a server without one is open to any program or
+   web page on this computer, and how to require one.
 3. **No file paths cross the boundary** (P21). Requests name voices only by
    validated name or carry a reference recording inline, and accept only
    option types that cannot name a file. The server's error text never reaches
@@ -109,7 +109,7 @@ final desktop release.
   The macOS release is not notarized, so its first run needs the owner's
   approval.
 - Requiring a token needs a source build with the server frontends; Animama
-  can only warn about a server without one.
+  cannot require one.
 - While the desktop app runs a server without `bearer_auth` (release and
   Homebrew builds), any program or web page on this computer can use it until
   Animama stops it or quits. That exposure is Animama's, and settings say so

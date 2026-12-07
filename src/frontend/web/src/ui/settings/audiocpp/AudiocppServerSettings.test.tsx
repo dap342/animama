@@ -291,9 +291,6 @@ describe("App Settings → Voice → audio.cpp", () => {
 
     expect(text()).toContain("Connected to audio.cpp 0.9.6.");
     expect(text()).toContain("No token is saved.");
-    expect(text()).toContain(
-      "This server takes no token, so any program or web page on this computer can use it.",
-    );
     expect(text()).toContain("Qwen3-TTS 1.7B CustomVoice");
     expect(text()).toContain(
       "Languages: en, ja · streams · follows the reply's tone · Apache-2.0: commercial use allowed",
@@ -335,11 +332,10 @@ describe("App Settings → Voice → audio.cpp", () => {
     expect(text()).not.toContain("Kokoro 82M does not list");
   });
 
-  it("drops the warning once a token is saved for the address", async () => {
+  it("says when a token is saved for the address", async () => {
     fixture.status = savedStatus({ token: "configured" });
     await render();
     expect(text()).toContain("A token is saved for this address.");
-    expect(text()).not.toContain("This server takes no token");
   });
 
   it("words a refused token instead of calling the server open", async () => {
@@ -348,7 +344,6 @@ describe("App Settings → Voice → audio.cpp", () => {
     expect(text()).toContain(
       "The audio.cpp server requires a token that matches its own. Check it in App Settings → Voice.",
     );
-    expect(text()).not.toContain("This server takes no token");
     expect(fixture.listModels).not.toHaveBeenCalled();
   });
 
@@ -447,14 +442,12 @@ describe("App Settings → Voice → audio.cpp", () => {
       streaming: true,
     });
 
-    it("speaks with the server's only Pocket model, and says to install the voices", async () => {
+    it("lists the server's only Pocket model with the others, with no choice to make", async () => {
       fixture.models = { models: [], pocket_models: [pocket("pocket")] };
       await render();
 
-      expect(text()).toContain(
-        "PocketTTS speaks through this server with PocketTTS.",
-      );
-      expect(text()).toContain("Install Animama's PocketTTS voices");
+      expect(text()).toContain("Models on this server");
+      expect(text()).toContain("PocketTTS pocket");
       expect(container.querySelector("#audiocpp-pocket-model")).toBeNull();
     });
 
@@ -493,16 +486,14 @@ describe("App Settings → Voice → audio.cpp", () => {
       );
     });
 
-    it("says Pocket speaks in the browser on a server without a Pocket model", async () => {
+    it("says nothing about Pocket on a server without a Pocket model", async () => {
       fixture.status = savedStatus({
         pocket_reason: "audiocpp_no_pocket_model",
       });
       fixture.models = { models: [], pocket_models: [] };
       await render();
 
-      expect(text()).toContain(
-        "This audio.cpp server has no PocketTTS model, so PocketTTS speaks in the browser.",
-      );
+      expect(text()).not.toContain("PocketTTS");
     });
   });
 

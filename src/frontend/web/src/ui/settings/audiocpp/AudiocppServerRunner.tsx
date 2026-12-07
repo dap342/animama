@@ -11,7 +11,7 @@ import type {
   AudiocppServerBridge,
 } from "../../../../../shared/desktop-runtime";
 import {
-  FolderModels,
+  FolderNotes,
   PocketVoices,
   audiocppSetupErrorCode,
   audiocppSetupErrorText,
@@ -180,7 +180,7 @@ export function AudiocppServerRunner({
           })
         }
       />
-      {scan ? <FolderModels scan={scan} /> : null}
+      {scan ? <FolderNotes scan={scan} /> : null}
       {scan ? (
         <PocketVoices
           key={scan.folderName}
@@ -207,12 +207,6 @@ export function AudiocppServerRunner({
             ? t("audiocpp.runner.starting")
             : (failure ?? t("audiocpp.runner.stopped"))}
       </p>
-      {status.state === "running" && !status.tokenRequired ? (
-        // Animama runs this server, so its lack of access control is said here (D23).
-        <p className="text-warning text-xs">
-          {t("audiocpp.server.noTokenWarning")}
-        </p>
-      ) : null}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {!running && status.defaultBackend === null ? (
           <BackendChoice

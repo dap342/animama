@@ -7361,21 +7361,14 @@ export default interface Resources {
           "copy": "Copy Pocket voices",
           "different": "Different from Animama's, left in place: {{voices}}",
           "failed": "Could not copy: {{voices}}",
-          "installed_one": "Copied {{count}} voice.",
-          "installed_other": "Copied {{count}} voices.",
           "missing_one": "{{count}} voice is not on the server yet.",
           "missing_other": "{{count}} voices are not on the server yet.",
-          "offer": "Animama's Pocket voices go in embeddings/ beside the Pocket model, so the server speaks them.",
-          "present_one": "{{count}} voice is already there.",
-          "present_other": "{{count}} voices are already there.",
           "refused": "Left alone because they are not ordinary files: {{voices}}",
           "replace": "Replace different files…",
           "replaceDescription": "These files in embeddings/ differ from Animama's: {{voices}}. Animama will replace them with its own.",
           "replaceTitle": "Replace the different voice files?",
           "replaced": "Replaced: {{voices}}",
-          "sourcesFailed": "Animama could not read its own Pocket voices, so none were copied.",
-          "unavailable_one": "{{count}} voice is not downloaded in Animama; it keeps speaking in the browser.",
-          "unavailable_other": "{{count}} voices are not downloaded in Animama; they keep speaking in the browser."
+          "sourcesFailed": "Animama could not read its own Pocket voices, so none were copied."
         },
         "write": "Write config",
         "written": "Config written for port {{port}}. Start the server with:"
@@ -7399,10 +7392,7 @@ export default interface Resources {
       "pocket": {
         "choose": "Choose a model",
         "model": "PocketTTS model",
-        "saved": "PocketTTS model saved.",
-        "speaksWith": "PocketTTS speaks through this server with {{model}}.",
-        "title": "PocketTTS",
-        "voices": "Install Animama's PocketTTS voices on the server so they sound the same. Voices it lacks speak in the browser."
+        "saved": "PocketTTS model saved."
       },
       "runner": {
         "autostart": "Start with Animama",
@@ -7443,7 +7433,6 @@ export default interface Resources {
         "forgotten": "audio.cpp server forgotten.",
         "guide": "How to run one",
         "loadFailed": "The audio.cpp settings could not be loaded.",
-        "noTokenWarning": "This server takes no token, so any program or web page on this computer can use it. The guide shows how to require one.",
         "notAnswering": "The server is not answering.",
         "opensInBrowser": "(opens in your browser)",
         "saved": "audio.cpp server saved."

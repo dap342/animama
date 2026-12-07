@@ -522,6 +522,15 @@ Spec decisions D1–D21 are in the
   config's path for the start command the owner copies. Nothing sends the path
   to the backend, and the child prints only codes on failure, so logs never
   hold it.
+- **P26 — a shorter audio.cpp settings page (2026-12-07, the owner's
+  request).** App Settings no longer warns about a server without a token; the
+  guide and ADR 0042 explain the exposure. Start server lists no folder models,
+  only files left out and folder problems (Make a config still lists them).
+  The Pocket voice copy shows only how many are missing, the button and
+  problems. Pocket models are listed under **Models on this server** like the
+  rest, and the Pocket choice shows only with several. At the owner's request
+  no checks, tests or review ran for this text removal; tests asserting the
+  removed text were updated but not run.
 
 ## Implementation orientation
 

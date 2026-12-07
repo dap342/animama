@@ -191,17 +191,12 @@ describe("Start server (D23)", () => {
     });
   });
 
-  it("says it is running, warns without a token and stops", async () => {
+  it("says it is running and stops", async () => {
     await render(status({ state: "running", port: 8091 }));
 
     expect(text()).toContain("Running on port 8091 while Animama is open.");
-    expect(text()).toContain("This server takes no token");
     await click("Stop server");
     expect(server.stop).toHaveBeenCalledOnce();
-    act(() => root?.unmount());
-
-    await render(status({ state: "running", port: 8091, tokenRequired: true }));
-    expect(text()).not.toContain("This server takes no token");
   });
 
   it("lets Stop end a start that is still waiting for the server", async () => {

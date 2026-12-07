@@ -40,12 +40,8 @@
       "copied": "已复制命令。",
       "copyFailed": "无法复制命令。",
       "voices": {
-        "offer": "Animama 的 PocketTTS 语音放在 Pocket 模型旁的 embeddings/ 中，服务器才能使用它们说话。",
         "copy": "复制 PocketTTS 语音",
         "missing_other": "有 {{count}} 个语音尚未在服务器上。",
-        "installed_other": "已复制 {{count}} 个语音。",
-        "present_other": "{{count}} 个语音已存在。",
-        "unavailable_other": "{{count}} 个语音未在 Animama 中下载，仍会在浏览器中说话。",
         "different": "与 Animama 的不同，已保留原样：{{voices}}",
         "refused": "不是普通文件，已保留原样：{{voices}}",
         "failed": "无法复制：{{voices}}",
@@ -116,10 +112,7 @@
     "pocket": {
       "choose": "选择模型",
       "model": "PocketTTS 模型",
-      "saved": "已保存 PocketTTS 模型。",
-      "speaksWith": "PocketTTS 通过此服务器上的 {{model}} 说话。",
-      "title": "PocketTTS",
-      "voices": "请在服务器上安装 Animama 的 PocketTTS 语音，使其听起来一样。服务器上没有的语音会在浏览器中说话。"
+      "saved": "已保存 PocketTTS 模型。"
     },
     "server": {
       "address": "服务器地址",
@@ -132,7 +125,6 @@
       "guide": "运行方法",
       "loadFailed": "无法加载 audio.cpp 设置。",
       "notAnswering": "服务器没有响应。",
-      "noTokenWarning": "此服务器不要求令牌，因此这台电脑上的任何程序或网页都可以使用它。指南中介绍了如何要求令牌。",
       "opensInBrowser": "（在浏览器中打开）",
       "saved": "已保存 audio.cpp 服务器。"
     },

@@ -13,7 +13,8 @@ import type {
 
 /**
  * Pieces of an audio.cpp models folder that Make a config (D22) and Start
- * server (D23) both show: what the folder holds and Animama's Pocket voices.
+ * server (D23) show: what the folder holds, what needs attention and
+ * Animama's Pocket voices.
  */
 
 const SKIP_REASONS = ["unknown", "ambiguous", "language", "link"] as const;
@@ -62,7 +63,7 @@ export function voicesByState(
   return states;
 }
 
-/** The models Animama recognized in the folder, and the files it left out and why. */
+/** The models Animama recognized in the folder, for the config Make a config writes. */
 export function FolderModels({ scan }: { scan: AudiocppFolderScan }) {
   const { t } = useTranslation("voice");
   return (
@@ -89,6 +90,21 @@ export function FolderModels({ scan }: { scan: AudiocppFolderScan }) {
       ) : (
         <p role="status">{t("audiocpp.config.noModels")}</p>
       )}
+      <FolderNotes scan={scan} />
+    </div>
+  );
+}
+
+/**
+ * What needs the owner's attention in a folder: files left out and why, a
+ * scan cut short and a config Animama will not replace. Nothing when all is well.
+ */
+export function FolderNotes({ scan }: { scan: AudiocppFolderScan }) {
+  const { t } = useTranslation("voice");
+  if (scan.skipped.length === 0 && !scan.truncated && scan.config !== "refused")
+    return null;
+  return (
+    <div className="space-y-2 text-xs">
       {SKIP_REASONS.map((reason) => {
         const files = scan.skipped
           .filter((item) => item.reason === reason)
@@ -114,9 +130,9 @@ export function FolderModels({ scan }: { scan: AudiocppFolderScan }) {
 }
 
 /**
- * Animama's Pocket voices beside each Pocket model: what is there, a copy, and
- * a replace of different files asked once per folder (a voice Animama lacks
- * stays different even after replacing).
+ * Animama's Pocket voices beside each Pocket model: a copy of the ones missing,
+ * problems with the rest, and a replace of different files asked once per
+ * folder (a voice Animama lacks stays different even after replacing).
  */
 export function PocketVoices({
   packages,
@@ -136,17 +152,6 @@ export function PocketVoices({
   const names = (state: AudiocppVoiceState) =>
     (states[state] ?? []).map(pocketVoiceLabel).join(", ");
   const packageError = packages.find((item) => item.error)?.error ?? null;
-  const counted = (
-    state: "installed" | "missing" | "present" | "unavailable",
-    tone: string,
-  ) =>
-    states[state]?.length ? (
-      <p className={tone}>
-        {t(`audiocpp.config.voices.${state}`, {
-          count: states[state].length,
-        })}
-      </p>
-    ) : null;
   const listed = (
     state: "replaced" | "different" | "refused" | "failed",
     tone: string,
@@ -159,12 +164,7 @@ export function PocketVoices({
 
   return (
     <div className="space-y-1 text-xs">
-      <p>{t("audiocpp.config.voices.offer")}</p>
-      {counted("installed", "")}
       {listed("replaced", "")}
-      {counted("missing", "")}
-      {counted("present", "text-muted-foreground")}
-      {counted("unavailable", "text-muted-foreground")}
       {listed("different", "text-warning")}
       {listed("refused", "text-warning")}
       {listed("failed", "text-destructive")}
@@ -175,7 +175,14 @@ export function PocketVoices({
             t("audiocpp.config.voices.sourcesFailed")}
         </p>
       ) : null}
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {states.missing?.length ? (
+          <p className="mr-auto">
+            {t("audiocpp.config.voices.missing", {
+              count: states.missing.length,
+            })}
+          </p>
+        ) : null}
         {states.different?.length && !replaced ? (
           <Button
             type="button"
