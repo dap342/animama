@@ -148,17 +148,13 @@ can start and stop the audio.cpp you installed; elsewhere you run the server
 yourself. It is tested with audio.cpp 0.9.6 and 0.9.7 on an M5 Mac; other Macs, Windows
 and Linux are unverified.
 
-The stock server has no access control: any program or web page on this
-computer can use it while it runs, including while Animama runs it. Keep it on
-`127.0.0.1`, and [require a token](#require-a-token) if you can build it.
+The server has no access control: any program or web page on this computer
+can use it while it runs. Keep it on `127.0.0.1`.
 
 ### Install audio.cpp and a model
 
-Pick your system. Each installs audio.cpp and PocketTTS English (128 MB), a
-small model to start with. `audiocpp_model_manager list` (or `tools/model_manager_v2.py list`)
-shows the other packages; audio.cpp's
-[model manager guide](https://github.com/0xShug0/audio.cpp/blob/main/docs/model_manager.md)
-describes them.
+Each block installs audio.cpp and PocketTTS English (128 MB), a small model to
+start with.
 
 <details>
 <summary><h4>macOS</h4></summary>
@@ -177,19 +173,17 @@ audiocpp_model_manager install pocket_tts_english_q8_0 --models-root "$(brew --p
 | Program | `audiocpp_server`, on your `PATH` |
 | Models folder | `/opt/homebrew/var/audio-cpp/models` (Intel Macs: `/usr/local/var/audio-cpp/models`) |
 
-Animama finds both by itself. Homebrew may install a newer audio.cpp than the
-one Animama was tested with.
+Animama finds both by itself.
 
 </details>
 
 <details>
 <summary><h4>Windows</h4></summary>
 
-In PowerShell, with Python 3 installed. This takes the CPU build; for a GPU,
-use the `vulkan`, `cuda12.4` or `cuda13.3` zip instead, and for CUDA also
-extract the matching `cudart` zip from the
-[release](https://github.com/0xShug0/audio.cpp/releases/tag/v0.9.7) into the
-same folder.
+In PowerShell, with Python 3 installed.
+
+<details>
+<summary>CPU</summary>
 
 ```powershell
 $dir = "$env:USERPROFILE\audio.cpp"
@@ -198,6 +192,39 @@ Expand-Archive "$env:TEMP\audio.cpp.zip" $dir
 cd $dir
 py -3 tools\model_manager_v2.py install pocket_tts_english_q8_0 --models-root models
 ```
+
+</details>
+
+<details>
+<summary>NVIDIA GPU (CUDA)</summary>
+
+```powershell
+$dir = "$env:USERPROFILE\audio.cpp"
+$rel = "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.7"
+Invoke-WebRequest "$rel/audio-v0.9.7-bin-windows-x64-cuda12.4.zip" -OutFile "$env:TEMP\audio.cpp.zip"
+Invoke-WebRequest "$rel/audio-v0.9.7-cudart-windows-x64-cuda12.4.zip" -OutFile "$env:TEMP\cudart.zip"
+Expand-Archive "$env:TEMP\audio.cpp.zip" $dir
+Expand-Archive "$env:TEMP\cudart.zip" $dir -Force
+cd $dir
+py -3 tools\model_manager_v2.py install pocket_tts_english_q8_0 --models-root models
+```
+
+For CUDA 13 drivers, use the `cuda13.3` files instead.
+
+</details>
+
+<details>
+<summary>Other GPU (Vulkan)</summary>
+
+```powershell
+$dir = "$env:USERPROFILE\audio.cpp"
+Invoke-WebRequest https://github.com/0xShug0/audio.cpp/releases/download/v0.9.7/audio-v0.9.7-bin-windows-x64-vulkan.zip -OutFile "$env:TEMP\audio.cpp.zip"
+Expand-Archive "$env:TEMP\audio.cpp.zip" $dir
+cd $dir
+py -3 tools\model_manager_v2.py install pocket_tts_english_q8_0 --models-root models
+```
+
+</details>
 
 | | |
 |---|---|
@@ -211,7 +238,8 @@ Animama asks for both folders the first time.
 <details>
 <summary><h4>Linux</h4></summary>
 
-This takes the CPU build; for a GPU, use the `vulkan` archive instead.
+<details>
+<summary>CPU</summary>
 
 ```bash
 mkdir -p ~/audio.cpp && cd ~/audio.cpp
@@ -219,13 +247,27 @@ curl -L https://github.com/0xShug0/audio.cpp/releases/download/v0.9.7/audio-v0.9
 python3 tools/model_manager_v2.py install pocket_tts_english_q8_0 --models-root models
 ```
 
+</details>
+
+<details>
+<summary>GPU (Vulkan)</summary>
+
+```bash
+mkdir -p ~/audio.cpp && cd ~/audio.cpp
+curl -L https://github.com/0xShug0/audio.cpp/releases/download/v0.9.7/audio-v0.9.7-bin-ubuntu-x64-vulkan.tar.gz | tar -xz
+python3 tools/model_manager_v2.py install pocket_tts_english_q8_0 --models-root models
+```
+
+</details>
+
 | | |
 |---|---|
 | Program | `~/audio.cpp/audiocpp_server` |
 | Models folder | `~/audio.cpp/models` |
 
-Animama asks for both folders the first time. On other distributions, build
-with `scripts/build_linux.sh --deployment-build --backend cpu --target audiocpp_server`.
+Animama asks for both folders the first time. These builds target Ubuntu; on
+other distributions, build from source with audio.cpp's
+[build guide](https://github.com/0xShug0/audio.cpp#readme).
 
 </details>
 
@@ -239,182 +281,39 @@ with `scripts/build_linux.sh --deployment-build --backend cpu --target audiocpp_
 4. In each Anima's **Voices**, choose **audio.cpp**, a model and a voice.
 
 **Start with Animama** (on by default) starts the server whenever Animama
-opens; Animama always stops it when it quits. After adding a model, click
-**Stop server**, then **Start server**, and let Animama replace the config.
-With a Pocket model, **Copy Pocket voices** puts Animama's voices beside it
-([details](#pocket-voices-on-the-server)). The server's output goes to
-`audiocpp-server.log` in Animama's logs folder (App Settings → About →
-**Open logs folder**).
+opens; Animama stops it when it quits. With a Pocket model, **Copy Pocket
+voices** puts Animama's voices beside it so they sound the same. The server's
+output goes to `audiocpp-server.log` in Animama's logs folder (App Settings →
+About → **Open logs folder**).
 
-Animama never starts a config that turns on the server's WebUI, its model
-management or CORS; it asks to replace such a config instead. Each start gives
-the server a fresh token, which only a build with
-[`bearer_auth`](#require-a-token) enforces.
+### Add more models
 
-To start the server yourself instead, open **Use a server I run myself**.
-
-### Make the config in the desktop app
-
-For a server you start yourself:
-
-1. Keep the models in one folder, as the model manager does.
-2. In App Settings → Voice → audio.cpp, choose **Make a config…** and pick that
-   folder in the system's picker.
-3. Animama lists the models it recognizes from its family table, and the files
-   it leaves out. Off macOS, choose the backend your build has (CPU, Vulkan or
-   CUDA). **Write config** writes `animama-tts.json` into the folder: host
-   `127.0.0.1`, a free port other than 8080, lazy loading, at most two loaded
-   models, streaming where the model streams, and paths relative to the config.
-   It asks before replacing an existing `animama-tts.json`.
-4. With a Pocket model in the folder, **Copy Pocket voices** puts Animama's
-   voices into `embeddings/` beside it ([below](#pocket-voices-on-the-server)),
-   and asks before replacing a voice file that differs.
-5. Copy the start command it shows: `audiocpp_server --config <path> --no-ui`,
-   or in PowerShell `& .\audiocpp_server.exe --config '<path>' --no-ui`. If
-   `audiocpp_server` is not on your `PATH` (only Homebrew puts it there), run
-   `./audiocpp_server` from its folder instead, or give its full path.
-6. The address field now holds `http://127.0.0.1:<port>`; save it once the
-   server runs.
-
-Animama writes nothing else in that folder, and here you start the server. A
-server that [requires a token](#require-a-token) takes it from its environment,
-so the same config serves. Write the config by hand for models Animama does not
-recognize, or on self-hosted web.
-
-### Write the config by hand
-
-Save a config such as `animama-tts.json` beside the `models` folder. Model paths
-are relative to the config file; `id` is the name Animama shows and sends.
-
-```json
-{
-  "host": "127.0.0.1",
-  "port": 8091,
-  "backend": "metal",
-  "lazy_load": true,
-  "max_loaded_models": 2,
-  "models": [
-    {
-      "id": "pocket",
-      "family": "pocket_tts",
-      "task": "tts",
-      "mode": "streaming",
-      "path": "models/PocketTTS-GGUF/english/pocket-tts-english-q8_0.gguf",
-      "load_options": { "language": "english" }
-    },
-    {
-      "id": "kokoro",
-      "family": "kokoro_tts",
-      "task": "tts",
-      "mode": "streaming",
-      "path": "models/Kokoro-82M-GGUF/kokoro-82m-q8_0.gguf"
-    }
-  ]
-}
-```
-
-- `backend` defaults to `cuda`: use `metal` on a Mac, and `cpu`, `vulkan` or
-  `cuda` to match the build elsewhere.
-- Use the `.gguf` path the model manager installed. `mode: "streaming"` lets
-  Animama play a sentence while it is generated; a model configured as
-  `offline` speaks each sentence once it is ready.
-- A port other than 8080 avoids llama.cpp's default.
-
-Start it without its web UI:
+Install another model into the same models folder with audio.cpp's model
+manager; its [model manager guide](https://github.com/0xShug0/audio.cpp/blob/main/docs/model_manager.md)
+lists the packages. For example, Gradium Phonon (85 MB):
 
 ```bash
-./audiocpp_server --config animama-tts.json --no-ui
+audiocpp_model_manager install gradium_phonon_31m_en_q8_0 --models-root "$(brew --prefix)/var/audio-cpp/models"
 ```
 
-Never add `--cors-origins`, `--ui-management` or a host other than `127.0.0.1`
-(except the Docker bridge address [on Linux](#from-docker-compose)): they let
-web pages or other machines use, or install models on, the server. The server
-reads its config only at startup, so restart it after adding a model.
+On Windows and Linux, run `tools/model_manager_v2.py install <package> --models-root models`
+from the audio.cpp folder, as above. Then click **Stop server** and **Start
+server**, and let Animama replace its config.
 
-In Animama, open App Settings → Voice → audio.cpp, enter
-`http://127.0.0.1:8091` (from Compose, `http://host.docker.internal:8091`) and
-save. The section shows the server's version, its Pocket model and the other
-models.
+### Run the server yourself
 
-### Pocket voices on the server
-
-Animama asks the server for a Pocket voice by name, and audio.cpp reads it from
-the `embeddings` folder beside the Pocket `.gguf`; the server takes no finished
-voice inline. The English package ships only `alba`. On the desktop app,
-**Copy Pocket voices** in App Settings → Voice → audio.cpp installs Animama's
-voices there. Otherwise install them from an Animama
-checkout:
+On self-hosted web, or to start it outside Animama, open **Use a server I run
+myself** in the same settings. **Make a config…** writes `animama-tts.json` for
+a models folder and shows the start command, such as:
 
 ```bash
-python3 scripts/models/browser_speech.py acquire
-python3 scripts/models/audiocpp_pocket_voices.py install --package-dir <folder with the Pocket .gguf>
+audiocpp_server --config "$(brew --prefix)/var/audio-cpp/models/animama-tts.json" --no-ui
 ```
 
-The first command downloads Animama's core voices into the model store, if
-they are not there yet. The second copies them, and any voices downloaded in
-the Animama app (`--data-dir` names another data folder, such as a Compose
-stack's), checking each against its pinned size and SHA-256. It leaves
-identical files alone, and keeps a different file unless given `--replace`.
-`check` with the same arguments lists what is installed.
-
-A voice the server lacks is spoken by the browser engine instead, and Animama
-remembers that until the page reloads, so reload after installing voices.
-Clones made in Animama since this release speak through the server; older
-clones and legacy per-Anima voice catalogs stay in the browser. If the server
-fails during a reply, the browser speaks the rest of it. With several Pocket
-models on the server, choose one in App Settings → Voice.
-
-### Require a token
-
-audio.cpp's `bearer_auth` server module refuses every request without the
-token, except `GET /health`. Release binaries and Docker images do not include
-it, so build the server from source with the server frontends (a frontends
-commit from 2026-10-26 or later). On a Mac:
-
-```bash
-git clone --branch v0.9.6 https://github.com/0xShug0/audio.cpp
-git clone https://github.com/0xShug0/audio.cpp-server-frontends
-cmake -S audio.cpp -B audio.cpp/build -DCMAKE_BUILD_TYPE=Release \
-  -DENGINE_ENABLE_METAL=ON -DENGINE_ENABLE_NATIVE_CPU=OFF \
-  -DENGINE_ENABLE_OPENMP=OFF -DGGML_OPENMP=OFF -DAUDIOCPP_DEPLOYMENT_BUILD=ON \
-  -DAUDIOCPP_BUILD_NATIVE_MODEL_MANAGER=OFF -DAUDIOCPP_BUILD_SERVER_FRONTENDS=ON \
-  -DAUDIOCPP_SERVER_FRONTENDS_DIR="$PWD/audio.cpp-server-frontends" \
-  -DAUDIOCPP_SERVER_FRONTEND_MODULES=bearer_auth
-cmake --build audio.cpp/build --target audiocpp_server
-```
-
-On Windows and Linux, replace `-DENGINE_ENABLE_METAL=ON` with your backend's
-option from audio.cpp's build guide. Start the server with the token in its
-environment:
-
-```bash
-AUDIOCPP_BEARER_AUTH_TOKEN='<a long random token>' ./audio.cpp/build/bin/audiocpp_server --config animama-tts.json --no-ui
-```
-
-In PowerShell on Windows, from the folder that holds `animama-tts.json`:
-
-```powershell
-$env:AUDIOCPP_BEARER_AUTH_TOKEN = '<a long random token>'
-& '<path to the built audiocpp_server.exe>' --config animama-tts.json --no-ui
-```
-
-Then give Animama the same token. On the desktop app, enter it in App Settings
-→ Voice → audio.cpp: it is encrypted and sent only to the saved address. On
-self-hosted web, set `ANIMAMA_CONNECTION_AUDIOCPP_API_KEY` and
-`ANIMAMA_CONNECTION_AUDIOCPP_ORIGIN` (the address's `scheme://host:port`) for
-the backend, as for [other keys](#keys-on-self-hosted-web). While no token
-applies, App Settings warns that the server is open to anything on this
-computer.
-
-### From Docker Compose
-
-The backend reaches the server as `http://host.docker.internal:<port>`.
-
-- **macOS and Windows** (Docker Desktop, OrbStack): a server on the host's
-  `127.0.0.1` is reachable as is.
-- **Linux:** `host.docker.internal` is the Docker bridge gateway. Bind the server
-  to that address (`--host 172.17.0.1`, or the address `docker0` shows), never
-  `0.0.0.0`, and require a token, since containers can then reach it.
+Never add `--cors-origins`, `--ui-management` or a host other than `127.0.0.1`.
+Save the address it shows (`http://127.0.0.1:<port>`). From Docker Compose, use
+`http://host.docker.internal:<port>`; on Linux, start the server with
+`--host 172.17.0.1` (the `docker0` address) instead.
 
 ## Web search
 
