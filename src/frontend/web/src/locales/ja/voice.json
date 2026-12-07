@@ -7,12 +7,6 @@
       "unreadable": "このブラウザーでは録音を読み込めませんでした。WAV、MP3、Ogg のいずれかのファイルを使ってください。"
     },
     "config": {
-      "title": "設定ファイルを作成",
-      "help": "audio.cpp のモデルがあるフォルダを選んでください。Animama が認識したモデル用の animama-tts.json をそこに書き込みます。サーバーの起動はご自身で行います。",
-      "choose": "設定ファイルを作成…",
-      "modelsIn": "{{folder}} のモデル",
-      "modelVariant": "{{name}}（{{variant}}）",
-      "noModels": "このフォルダには Animama が認識できるモデルがありません。手動で設定ファイルを書く方法はガイドにあります。",
       "skipped": {
         "unknown": "対象外（認識できないファイル）: {{files}}",
         "ambiguous": "対象外（複数のモデルに当てはまるファイル）: {{files}}",
@@ -27,18 +21,8 @@
         "vulkan": "Vulkan",
         "cuda": "CUDA"
       },
-      "write": "設定ファイルを書き込む",
-      "exists": "このフォルダにはすでに animama-tts.json があります。",
-      "replace": "設定ファイルを置き換える…",
       "replaceTitle": "animama-tts.json を置き換えますか？",
-      "replaceDescription": "このフォルダにはすでに設定ファイルがあります。ここに表示されたモデル用の設定ファイルに置き換えます。",
       "replaceConfirm": "置き換える",
-      "written": "ポート {{port}} 用の設定ファイルを書き込みました。次のコマンドでサーバーを起動してください:",
-      "powershell": "PowerShell の場合:",
-      "commandHelp": "audiocpp_server が PATH にない場合は、そのフォルダで ./audiocpp_server（Windows では .\\audiocpp_server.exe）として実行するか、フルパスを指定してください。下のアドレスはこのサーバーを指すようになりました。サーバーが起動したら保存してください。",
-      "copy": "コマンドをコピー",
-      "copied": "コマンドをコピーしました。",
-      "copyFailed": "コマンドをコピーできませんでした。",
       "voices": {
         "copy": "PocketTTS 音声をコピー",
         "missing_other": "サーバーにまだない音声が {{count}} 個あります。",
@@ -59,9 +43,7 @@
         "no_free_port": "サーバー用の空いているポートが見つかりませんでした。",
         "no_pocket_model": "このフォルダには Pocket モデルがありません。",
         "embeddings_refused": "Pocket モデルの横の embeddings フォルダは通常のフォルダではないため、そのままにしました。",
-        "embeddings_write_failed": "embeddings フォルダに書き込めませんでした。",
-        "audiocpp_folder_not_chosen": "先にモデルのフォルダを選んでください。",
-        "generic": "設定ファイルを作成できませんでした。"
+        "embeddings_write_failed": "embeddings フォルダに書き込めませんでした。"
       }
     },
     "runner": {

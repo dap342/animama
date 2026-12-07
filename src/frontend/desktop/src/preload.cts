@@ -7,7 +7,6 @@ import { createShortcutsBridge } from "./main-process/shortcuts/shortcuts-preloa
 import { createTitleBarBridge } from "./main-process/window/title-bar-preload.cjs";
 import {
   createAudiocppServerBridge,
-  createAudiocppSetupBridge,
   createCredentialsBridge,
   createFeaturePacksBridge,
   createLocaleBridge,
@@ -42,6 +41,5 @@ contextBridge.exposeInMainWorld("animamaDesktop", {
   locale: createLocaleBridge(),
   loginItem: createLoginItemBridge(),
   menu: createMenuBridge(),
-  audiocppSetup: createAudiocppSetupBridge(),
   audiocppServer: createAudiocppServerBridge(),
 });

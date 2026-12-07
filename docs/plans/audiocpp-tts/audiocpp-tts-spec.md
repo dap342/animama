@@ -180,9 +180,9 @@ Exclude:
     and the documented Docker images do not include it;
   - adding models with audio.cpp's own tools and restarting the server;
   - installing Animama's Pocket voices on the server with a provided command;
-  - on the desktop app, making the config and installing the Pocket voices
-    from App Settings (D22), with the hand-written config and the command as
-    the fallback.
+  - on the desktop app, Start server making the config and Copy Pocket voices
+    installing the voices (D22, D23), with the hand-written config and the
+    command as the fallback.
 
 ## Constraints
 
@@ -301,7 +301,10 @@ Agreed (owner):
   audio.cpp or its models (D20). Self-hosted installations keep the guide and
   the voice command. audio.cpp cannot take a finished Pocket voice inline (only
   a preset in `embeddings/`, a host path, or clone audio), so the copy stays
-  necessary.
+  necessary. Revised 2026-12-07 (plan P28): the separate Make a config step
+  was removed. Start server (D23) writes the config in the models folder the
+  owner chose, Copy Pocket voices sits beside it, and an owner who runs the
+  server themselves writes the config by hand from the guide.
 - **D23 (2026-12-07, revises D20 for the desktop app):** the desktop app can
   start and stop the audio.cpp server the owner installed. The owner picks
   their `audiocpp_server` (found automatically when Homebrew installed it) and

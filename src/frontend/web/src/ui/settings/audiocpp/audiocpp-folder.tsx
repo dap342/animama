@@ -12,9 +12,8 @@ import type {
 } from "../../../../../shared/desktop-runtime";
 
 /**
- * Pieces of an audio.cpp models folder that Make a config (D22) and Start
- * server (D23) show: what the folder holds, what needs attention and
- * Animama's Pocket voices.
+ * Pieces of the audio.cpp models folder Start server (D23) shows: what needs
+ * attention in it and Animama's Pocket voices.
  */
 
 const SKIP_REASONS = ["unknown", "ambiguous", "language", "link"] as const;
@@ -27,7 +26,6 @@ const SETUP_ERRORS = [
   "no_pocket_model",
   "embeddings_refused",
   "embeddings_write_failed",
-  "audiocpp_folder_not_chosen",
 ] as const;
 
 /**
@@ -61,38 +59,6 @@ export function voicesByState(
         ...(ids ?? []),
       ];
   return states;
-}
-
-/** The models Animama recognized in the folder, for the config Make a config writes. */
-export function FolderModels({ scan }: { scan: AudiocppFolderScan }) {
-  const { t } = useTranslation("voice");
-  return (
-    <div className="space-y-2 text-xs">
-      <p className="font-medium">
-        {t("audiocpp.config.modelsIn", { folder: scan.folderName })}
-      </p>
-      {scan.models.length > 0 ? (
-        <ul className="text-muted-foreground list-disc space-y-0.5 pl-4">
-          {scan.models.map((model) => (
-            <li key={model.file}>
-              <span className="text-foreground">
-                {model.variant && model.variant !== model.name
-                  ? t("audiocpp.config.modelVariant", {
-                      name: model.name,
-                      variant: model.variant,
-                    })
-                  : model.name}
-              </span>{" "}
-              <span className="break-all">{model.file}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p role="status">{t("audiocpp.config.noModels")}</p>
-      )}
-      <FolderNotes scan={scan} />
-    </div>
-  );
 }
 
 /**

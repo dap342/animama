@@ -6,11 +6,9 @@ import {
 } from "electron";
 import {
   featurePackIds,
-  type AudiocppConfigResult,
   type AudiocppFolderScan,
   type AudiocppPocketPackage,
   type AudiocppServerStatus,
-  type AudiocppSetupStatus,
   type AudiocppStartResult,
   type CredentialStatus,
   type RuntimeStatus,
@@ -24,10 +22,7 @@ import { isUiLocale, type UiLocale } from "@animama/runtime-contracts/locale";
 import { RuntimeError, runtimeErrorCode } from "./errors.js";
 import { validateCredentialChanges } from "./vault.js";
 import { packId } from "../feature-packs/catalog.js";
-import {
-  audiocppConfigRequest,
-  audiocppVoicesRequest,
-} from "../audiocpp/setup.js";
+import { audiocppVoicesRequest } from "../audiocpp/setup.js";
 import { audiocppStartRequest } from "../audiocpp/server.js";
 
 export type RuntimeIpcOperations = {
@@ -54,15 +49,6 @@ export type RuntimeIpcOperations = {
   setLoginItem?(enabled: boolean): LoginItemStatus;
   /** The application-menu command waiting for the main window, taken once. */
   takeMenuCommand?(): MenuCommand | null;
-  /** Make an audio.cpp config in a folder the owner picks (D22); absent without the embedded runtime. */
-  audiocppSetup?: {
-    status(): AudiocppSetupStatus;
-    chooseFolder(): Promise<AudiocppFolderScan | { cancelled: true }>;
-    writeConfig(request: unknown): Promise<AudiocppConfigResult>;
-    installVoices(
-      request: unknown,
-    ): Promise<{ pocketPackages: AudiocppPocketPackage[] }>;
-  };
   /** Run the owner's audio.cpp server (D23); absent without the embedded runtime. */
   audiocppServer?: {
     status(): AudiocppServerStatus;
@@ -294,31 +280,6 @@ export function installRuntimeIpc(
   });
   // Only the main app window acts on an application-menu command.
   handle("menu:take", 0, false, () => operations.takeMenuCommand?.() ?? null);
-  // Only the main app window makes an audio.cpp config. Requests carry the
-  // owner's choices alone: the folder comes from main's own picker, never IPC.
-  handle(
-    "audiocpp-setup:status",
-    0,
-    false,
-    () => operations.audiocppSetup?.status() ?? { available: false },
-  );
-  handle("audiocpp-setup:choose-folder", 0, false, () => {
-    if (!operations.audiocppSetup)
-      throw new RuntimeError("feature_unavailable");
-    return operations.audiocppSetup.chooseFolder();
-  });
-  handle("audiocpp-setup:write-config", 1, false, (request) => {
-    const valid = audiocppConfigRequest(request);
-    if (!operations.audiocppSetup)
-      throw new RuntimeError("feature_unavailable");
-    return operations.audiocppSetup.writeConfig(valid);
-  });
-  handle("audiocpp-setup:install-voices", 1, false, (request) => {
-    const valid = audiocppVoicesRequest(request);
-    if (!operations.audiocppSetup)
-      throw new RuntimeError("feature_unavailable");
-    return operations.audiocppSetup.installVoices(valid);
-  });
   // Only the main app window runs the owner's audio.cpp server (D23). The
   // program and models folder come from main's own pickers, never from IPC.
   const server = () => {

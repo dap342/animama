@@ -173,10 +173,6 @@ export const audiocppBackends: readonly AudiocppBackend[] = [
   "vulkan",
   "cuda",
 ];
-/** `defaultBackend` is `metal` on macOS; elsewhere the owner chooses. */
-export type AudiocppSetupStatus =
-  | { available: false }
-  | { available: true; defaultBackend: AudiocppBackend | null };
 /** A Pocket voice's state in a server's `embeddings/` folder. */
 export type AudiocppVoiceState =
   | "installed"
@@ -193,9 +189,8 @@ export type AudiocppPocketPackage = {
   voices: Partial<Record<AudiocppVoiceState, string[]>>;
   error?: string;
 };
-/** What a config made from the chosen folder would hold. File names are relative to that folder. */
+/** What the models folder holds and a config made from it would name. File names are relative to that folder. */
 export type AudiocppFolderScan = {
-  cancelled: false;
   /** The folder's own name, for display. */
   folderName: string;
   config: "absent" | "present" | "refused";
@@ -222,25 +217,7 @@ export type AudiocppConfigResult =
       status: "written" | "replaced";
       port: number;
       models: string[];
-      /** Start commands to copy: one for the shell, plus PowerShell's on Windows. */
-      commands: { shell: string; powershell?: string };
     };
-/**
- * Main-window only (spec #962 D22): make an audio.cpp server config in a
- * models folder the owner picks with the system's picker. Main keeps the
- * folder; requests carry only the owner's choices.
- */
-export type AudiocppSetupBridge = {
-  status(): Promise<AudiocppSetupStatus>;
-  chooseFolder(): Promise<AudiocppFolderScan | { cancelled: true }>;
-  writeConfig(request: {
-    backend: AudiocppBackend;
-    replace: boolean;
-  }): Promise<AudiocppConfigResult>;
-  installVoices(request: {
-    replace: boolean;
-  }): Promise<{ pocketPackages: AudiocppPocketPackage[] }>;
-};
 /** Where the `audiocpp_server` Animama would run came from. */
 export type AudiocppProgramSource = "homebrew" | "path" | "chosen";
 /**

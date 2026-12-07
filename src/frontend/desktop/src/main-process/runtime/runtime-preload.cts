@@ -2,7 +2,6 @@ import { ipcRenderer, type IpcRendererEvent } from "electron";
 import type {
   AudiocppServerBridge,
   AudiocppServerStatus,
-  AudiocppSetupBridge,
   CredentialsBridge,
   FeaturePacksBridge,
   LocaleBridge,
@@ -124,18 +123,6 @@ export function createLoginItemBridge(): LoginItemBridge {
     status: () => ipcRenderer.invoke("animama:login-item:status"),
     setEnabled: (enabled) =>
       ipcRenderer.invoke("animama:login-item:set", enabled),
-  };
-}
-/** Make an audio.cpp config (D22): fixed channels; no method takes a path. */
-export function createAudiocppSetupBridge(): AudiocppSetupBridge {
-  return {
-    status: () => ipcRenderer.invoke("animama:audiocpp-setup:status"),
-    chooseFolder: () =>
-      ipcRenderer.invoke("animama:audiocpp-setup:choose-folder"),
-    writeConfig: (request) =>
-      ipcRenderer.invoke("animama:audiocpp-setup:write-config", request),
-    installVoices: (request) =>
-      ipcRenderer.invoke("animama:audiocpp-setup:install-voices", request),
   };
 }
 /** Run the owner's audio.cpp server (D23): fixed channels; no method takes a path. */

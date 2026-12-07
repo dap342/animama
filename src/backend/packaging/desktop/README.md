@@ -21,9 +21,9 @@ animama-runtime audit-resources
 ```
 
 No command accepts a password or provider secret as an argument. Only
-`audiocpp-setup` takes paths: the audio.cpp models folder the owner picked in
-the desktop app, and the runtime and data folders its Pocket voices come from
-(spec #962 D22).
+`audiocpp-setup` takes paths: the audio.cpp models folder the owner chose for
+Start server in the desktop app, and the runtime and data folders its Pocket
+voices come from (spec #962 D22, D23).
 `serve` rejects non-loopback publication and requires the exact saved
 `ANIMAMA_PUBLIC_ORIGIN`, `ANIMAMA_WEB_ROOT`, paired renderer/control credentials
 and owned-process start token. FastAPI serves the built UI and product routes

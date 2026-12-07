@@ -48,7 +48,6 @@ import type {
 } from "../../../../../shared/desktop-runtime";
 import { credentialTarget } from "../../../../../shared/desktop-runtime";
 
-import { AudiocppConfigMaker } from "./AudiocppConfigMaker";
 import { AudiocppServerRunner } from "./AudiocppServerRunner";
 import {
   AUDIOCPP_ADDRESS_EXAMPLE,
@@ -412,116 +411,107 @@ export function AudiocppServerSettings({ disabled }: { disabled: boolean }) {
     setSaving(false);
   };
 
-  // Make a config and the address form, for a server the owner runs (D22).
+  // The address form, for a server the owner runs.
   const selfRun = (
-    <>
-      <AudiocppConfigMaker
-        disabled={busy}
-        // Filled, not saved: the owner saves once the server runs.
-        onAddress={(address) => change({ baseUrl: address })}
-      />
-      <form
-        className="space-y-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
-        }}
-      >
-        <div className="space-y-2">
-          <Label htmlFor={`${formId}-url`}>
-            {t("audiocpp.server.address")}
+    <form
+      className="space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+    >
+      <div className="space-y-2">
+        <Label htmlFor={`${formId}-url`}>{t("audiocpp.server.address")}</Label>
+        <Input
+          id={`${formId}-url`}
+          value={draft.baseUrl}
+          placeholder={AUDIOCPP_ADDRESS_EXAMPLE}
+          inputMode="url"
+          autoComplete="off"
+          disabled={busy}
+          onChange={(event) => change({ baseUrl: event.target.value })}
+        />
+        <p className="text-muted-foreground text-xs">
+          {t("audiocpp.server.addressHelp")}
+        </p>
+      </div>
+      {vault ? (
+        // Most servers take no token, so the field waits behind a disclosure;
+        // it starts open while a token is saved, so its state stays visible.
+        <details
+          className="space-y-2"
+          open={saved.token !== "not_set" || undefined}
+        >
+          <summary className="cursor-pointer text-xs font-medium">
+            {tModels("connectionForm.advanced")}
+          </summary>
+          <Label htmlFor={`${formId}-token`}>
+            {t("audiocpp.token.label")}{" "}
+            <span className="text-muted-foreground font-normal">
+              {tModels("optional")}
+            </span>
           </Label>
           <Input
-            id={`${formId}-url`}
-            value={draft.baseUrl}
-            placeholder={AUDIOCPP_ADDRESS_EXAMPLE}
-            inputMode="url"
+            id={`${formId}-token`}
+            type="password"
             autoComplete="off"
+            value={draft.token}
+            placeholder={
+              saved.token === "configured"
+                ? t("audiocpp.token.replacePlaceholder")
+                : ""
+            }
             disabled={busy}
-            onChange={(event) => change({ baseUrl: event.target.value })}
+            onChange={(event) => change({ token: event.target.value })}
           />
           <p className="text-muted-foreground text-xs">
-            {t("audiocpp.server.addressHelp")}
+            {t("audiocpp.token.encrypted")}
           </p>
-        </div>
-        {vault ? (
-          // Most servers take no token, so the field waits behind a disclosure;
-          // it starts open while a token is saved, so its state stays visible.
-          <details
-            className="space-y-2"
-            open={saved.token !== "not_set" || undefined}
-          >
-            <summary className="cursor-pointer text-xs font-medium">
-              {tModels("connectionForm.advanced")}
-            </summary>
-            <Label htmlFor={`${formId}-token`}>
-              {t("audiocpp.token.label")}{" "}
-              <span className="text-muted-foreground font-normal">
-                {tModels("optional")}
-              </span>
-            </Label>
-            <Input
-              id={`${formId}-token`}
-              type="password"
-              autoComplete="off"
-              value={draft.token}
-              placeholder={
-                saved.token === "configured"
-                  ? t("audiocpp.token.replacePlaceholder")
-                  : ""
-              }
-              disabled={busy}
-              onChange={(event) => change({ token: event.target.value })}
-            />
-            <p className="text-muted-foreground text-xs">
-              {t("audiocpp.token.encrypted")}
-            </p>
-          </details>
-        ) : null}
-        {line ? (
-          <p
-            role="status"
-            className={cn(
-              "text-xs",
-              line.tone === "ok" ? "text-muted-foreground" : "text-destructive",
-            )}
-          >
-            {line.text}
-          </p>
-        ) : null}
+        </details>
+      ) : null}
+      {line ? (
+        <p
+          role="status"
+          className={cn(
+            "text-xs",
+            line.tone === "ok" ? "text-muted-foreground" : "text-destructive",
+          )}
+        >
+          {line.text}
+        </p>
+      ) : null}
+      {saved.configured ? (
+        <p className="text-muted-foreground text-xs">
+          {audiocppTokenText(saved, vault !== null)}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap items-center justify-end gap-2">
         {saved.configured ? (
-          <p className="text-muted-foreground text-xs">
-            {audiocppTokenText(saved, vault !== null)}
-          </p>
-        ) : null}
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {saved.configured ? (
-            <Button
-              type="button"
-              variant="destructive"
-              className="mr-auto"
-              disabled={busy}
-              onClick={() => void forget()}
-            >
-              {t("audiocpp.server.forget")}
-            </Button>
-          ) : null}
-          {vault && saved.token !== "not_set" ? (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={() => void removeToken()}
-            >
-              {t("audiocpp.token.remove")}
-            </Button>
-          ) : null}
-          <Button type="submit" disabled={busy || !request}>
-            {saving ? tModels("actions.saving") : tModels("actions.save")}
+          <Button
+            type="button"
+            variant="destructive"
+            className="mr-auto"
+            disabled={busy}
+            onClick={() => void forget()}
+          >
+            {t("audiocpp.server.forget")}
           </Button>
-        </div>
-      </form>
-    </>
+        ) : null}
+        {vault && saved.token !== "not_set" ? (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={() => void removeToken()}
+          >
+            {t("audiocpp.token.remove")}
+          </Button>
+        ) : null}
+        <Button type="submit" disabled={busy || !request}>
+          {saving ? tModels("actions.saving") : tModels("actions.save")}
+        </Button>
+      </div>
+    </form>
   );
 
   return (

@@ -29,7 +29,7 @@ def parser() -> argparse.ArgumentParser:
     worker.add_parser("avatar-cleanup")
     setup = commands.add_parser(
         "audiocpp-setup",
-        help="Make an audio.cpp config and install Pocket voices in a models folder the owner picked (desktop)",
+        help="Make an audio.cpp config and install Pocket voices in the owner's models folder (desktop Start server)",
     ).add_subparsers(dest="operation", required=True)
     for name in ("scan", "write", "voices"):
         operation = setup.add_parser(name)
@@ -76,9 +76,9 @@ async def _rescan() -> None:
 
 
 def _audiocpp_setup(args: argparse.Namespace) -> int:
-    """Run one ``audiocpp-setup`` operation and print its JSON report (spec #962 D22).
+    """Run one ``audiocpp-setup`` operation and print its JSON report (spec #962 D22, D23).
 
-    The desktop main process passes the folder the owner picked. A failure the
+    The desktop main process passes the models folder the owner chose for Start server. A failure the
     owner can act on is a JSON ``error`` code; anything else prints only a code,
     because messages can hold host paths and the supervisor logs this stderr.
     """

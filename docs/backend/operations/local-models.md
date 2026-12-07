@@ -311,9 +311,34 @@ server** in Animama after adding a model, and let it replace its config.
 
 ### Run the server yourself
 
-On self-hosted web, or to start it outside Animama, open **Use a server I run
-myself** in the same settings. **Make a config…** writes `animama-tts.json` for
-a models folder and shows the start command, such as:
+On self-hosted web, or to start it outside Animama, start the server with a
+config of your own. On the desktop app you can reuse the `animama-tts.json`
+**Start server** wrote. Otherwise save one in the models folder; model paths
+are relative to it, and `id` is the name Animama shows:
+
+```json
+{
+  "host": "127.0.0.1",
+  "port": 8091,
+  "backend": "metal",
+  "lazy_load": true,
+  "max_loaded_models": 2,
+  "models": [
+    {
+      "id": "pocket",
+      "family": "pocket_tts",
+      "task": "tts",
+      "mode": "streaming",
+      "path": "PocketTTS-GGUF/english/pocket-tts-english-q8_0.gguf",
+      "load_options": { "language": "english" }
+    }
+  ]
+}
+```
+
+Use `metal` on a Mac and your build's `cpu`, `vulkan` or `cuda` elsewhere.
+Start it without its web UI, then open **Use a server I run myself** in the
+same settings:
 
 ```bash
 audiocpp_server --config "$(brew --prefix)/var/audio-cpp/models/animama-tts.json" --no-ui

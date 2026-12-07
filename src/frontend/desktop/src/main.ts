@@ -469,8 +469,6 @@ else {
     return result.canceled ? null : (result.filePaths[0] ?? null);
   };
   const audiocppSetup = new AudiocppSetup({
-    platform: process.platform,
-    pickFolder: () => pickFolder("audiocppModels"),
     run: (operation, folder, options) => {
       if (!supervisor) throw new RuntimeError("embedded_runtime_unavailable");
       return supervisor.runAudiocppSetup(operation, folder, options);
@@ -601,16 +599,6 @@ else {
       start: (request) => audiocppServer.start(request),
       stop: () => audiocppServer.stop(),
       setAutostart: (enabled) => audiocppServer.setAutostart(enabled),
-    },
-    audiocppSetup: {
-      status: () =>
-        supervisor ? audiocppSetup.status() : { available: false },
-      chooseFolder: () => {
-        if (!supervisor) throw new RuntimeError("embedded_runtime_unavailable");
-        return audiocppSetup.chooseFolder();
-      },
-      writeConfig: (request) => audiocppSetup.writeConfig(request),
-      installVoices: (request) => audiocppSetup.installVoices(request),
     },
   });
 

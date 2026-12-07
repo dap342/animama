@@ -5,20 +5,19 @@ import {
   type AudiocppConfigResult,
   type AudiocppFolderScan,
   type AudiocppPocketPackage,
-  type AudiocppSetupStatus,
   type AudiocppVoiceState,
 } from "../../../../shared/desktop-runtime.js";
 import { RuntimeError } from "../runtime/errors.js";
 
 /**
- * Make an audio.cpp server config in a models folder the owner picks
- * (spec #962 D22, plan P24/P25).
+ * Read, configure and fill the models folder Start server uses (spec #962
+ * D23, plan P24/P25): scan it, write `animama-tts.json` and copy Animama's
+ * Pocket voices.
  *
- * The system's folder picker runs here, in main, and the chosen path stays
- * here: the frozen runtime's `audiocpp-setup` command gets it as an argument,
- * and the renderer receives only file names relative to that folder, the port
- * and the start commands (which name the config's path for the owner to copy).
- * Nothing sends the path to the backend or writes it to the log.
+ * The folder's path stays in main: the frozen runtime's `audiocpp-setup`
+ * command gets it as an argument, and the renderer receives only file names
+ * relative to that folder. Nothing sends the path to the backend or writes it
+ * to the log.
  */
 
 /** Runs `animama-runtime audiocpp-setup <operation> --models-dir <folder> …` and returns its stdout. */
@@ -29,9 +28,6 @@ export type AudiocppSetupRunner = (
 ) => Promise<string>;
 
 export type AudiocppSetupDependencies = {
-  platform: NodeJS.Platform;
-  /** The system's folder picker; `null` when the owner cancels. */
-  pickFolder(): Promise<string | null>;
   run: AudiocppSetupRunner;
 };
 
@@ -119,40 +115,6 @@ function pocketPackages(value: unknown): AudiocppPocketPackage[] {
   });
 }
 
-/** Quote a path for a POSIX shell only when it needs it. */
-export function shellQuote(value: string): string {
-  return /^[\w./:@%+=,-]+$/u.test(value)
-    ? value
-    : `'${value.replaceAll("'", `'\\''`)}'`;
-}
-/**
- * Quote a path for PowerShell: single quotes, with every character PowerShell
- * reads as one (`'` and the curly U+2018–U+201B) doubled, as its own
- * `EscapeSingleQuotedStringContent` does, so a folder name cannot end the string.
- */
-export function powershellQuote(value: string): string {
-  return `'${value.replace(/['\u2018\u2019\u201A\u201B]/gu, "$&$&")}'`;
-}
-/** Quote a path for Windows' command line: double quotes, which a path cannot contain. */
-function windowsQuote(value: string): string {
-  return /^[\w.:\\-]+$/u.test(value) ? value : `"${value}"`;
-}
-
-/** The commands the owner copies to start their server with the config. */
-export function startCommands(
-  platform: NodeJS.Platform,
-  configPath: string,
-): { shell: string; powershell?: string } {
-  if (platform === "win32")
-    return {
-      shell: `audiocpp_server --config ${windowsQuote(configPath)} --no-ui`,
-      powershell: `& .\\audiocpp_server.exe --config ${powershellQuote(configPath)} --no-ui`,
-    };
-  return {
-    shell: `audiocpp_server --config ${shellQuote(configPath)} --no-ui`,
-  };
-}
-
 /** Validate a write request: exactly a known backend and a boolean. */
 export function audiocppConfigRequest(value: unknown): {
   backend: AudiocppBackend;
@@ -190,41 +152,15 @@ export function audiocppVoicesRequest(value: unknown): { replace: boolean } {
 }
 
 export class AudiocppSetup {
-  /** The folder the owner chose last; only main ever holds it. */
-  private folder: string | null = null;
-  private busy = false;
   constructor(private readonly dependencies: AudiocppSetupDependencies) {}
 
-  status(): AudiocppSetupStatus {
-    return {
-      available: true,
-      defaultBackend: this.dependencies.platform === "darwin" ? "metal" : null,
-    };
-  }
-
-  /** Ask for a folder, then report what a config made from it would hold. */
-  chooseFolder(): Promise<AudiocppFolderScan | { cancelled: true }> {
-    return this.exclusive(async () => {
-      const folder = await this.dependencies.pickFolder();
-      if (!folder) return { cancelled: true };
-      const scan = await this.scanFolder(folder);
-      // Only a folder that scanned becomes the one later requests write into.
-      this.folder = folder;
-      return scan;
-    });
-  }
-
-  /**
-   * Scan a folder main holds, such as the server's models folder (D23). It
-   * never becomes Make a config's folder, so the two flows cannot cross.
-   */
+  /** What the folder holds and what a config made from it would name. */
   async scanFolder(folder: string): Promise<AudiocppFolderScan> {
     const document = report(await this.dependencies.run("scan", folder, []));
     const config = document.config;
     if (config !== "absent" && config !== "present" && config !== "refused")
       invalid();
     const scan: AudiocppFolderScan = {
-      cancelled: false,
       folderName: path.basename(folder) || folder,
       config,
       configMatches:
@@ -263,13 +199,7 @@ export class AudiocppSetup {
     return scan;
   }
 
-  /** Write `animama-tts.json`; an existing one only with `replace`. */
-  async writeConfig(request: unknown): Promise<AudiocppConfigResult> {
-    const valid = audiocppConfigRequest(request);
-    return this.exclusive(() => this.writeConfigIn(this.chosenFolder(), valid));
-  }
-
-  /** Write the config into a folder main holds (D23); validates like `writeConfig`. */
+  /** Write `animama-tts.json` into the folder; an existing one only with `replace`. */
   async writeConfigIn(
     folder: string,
     request: unknown,
@@ -290,27 +220,14 @@ export class AudiocppSetup {
       port === 8080
     )
       invalid();
-    const configPath = text(document.config_path);
-    if (!path.isAbsolute(configPath)) invalid();
     return {
       status: document.status,
       port: port as number,
       models: list(document.models).map((id) => text(id, MODEL_ID)),
-      commands: startCommands(this.dependencies.platform, configPath),
     };
   }
 
   /** Copy Animama's Pocket voices beside each Pocket model; different files only with `replace`. */
-  async installVoices(
-    request: unknown,
-  ): Promise<{ pocketPackages: AudiocppPocketPackage[] }> {
-    const valid = audiocppVoicesRequest(request);
-    return this.exclusive(() =>
-      this.installVoicesIn(this.chosenFolder(), valid),
-    );
-  }
-
-  /** Copy the Pocket voices into a folder main holds (D23); validates like `installVoices`. */
   async installVoicesIn(
     folder: string,
     request: unknown,
@@ -324,21 +241,5 @@ export class AudiocppSetup {
       ),
     );
     return { pocketPackages: pocketPackages(document.pocket_packages) };
-  }
-
-  private chosenFolder(): string {
-    if (!this.folder) throw new RuntimeError("audiocpp_folder_not_chosen");
-    return this.folder;
-  }
-
-  /** One step at a time: a second request while one runs is refused, not queued. */
-  private async exclusive<T>(operation: () => Promise<T>): Promise<T> {
-    if (this.busy) throw new RuntimeError("audiocpp_setup_busy");
-    this.busy = true;
-    try {
-      return await operation();
-    } finally {
-      this.busy = false;
-    }
   }
 }

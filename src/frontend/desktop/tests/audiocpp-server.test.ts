@@ -34,7 +34,6 @@ let servers: AudiocppServer[] = [];
 
 function scan(overrides: Partial<AudiocppFolderScan> = {}): AudiocppFolderScan {
   return {
-    cancelled: false,
     folderName: "models",
     config: "absent",
     configMatches: false,

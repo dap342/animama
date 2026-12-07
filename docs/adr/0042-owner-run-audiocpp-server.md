@@ -10,8 +10,8 @@
   [issue #962](https://github.com/raymond-van/animama/issues/962))
 - Decision basis: D20 and D21, and plan decisions P19 and P21.
 - Amended: 2026-12-05 with D22 (decision 5) and plan decisions P24 and P25;
-  2026-12-07 with D23 (decisions 1, 5 and 6, Consequences) and plan decision
-  P26 (decision 2).
+  2026-12-07 with D23 (decisions 1, 5 and 6, Consequences) and plan decisions
+  P26 (decision 2) and P28 (decision 5).
 
 ## Context
 
@@ -60,20 +60,20 @@ final desktop release.
 4. **Pocket TTS keeps its browser engine.** When the server has a Pocket model,
    the Pocket choice speaks through it, and any reply the server cannot finish
    is spoken by the browser engine instead.
-5. **The desktop app can write the server's config, into a folder the owner
-   picks** (D22). App Settings → Voice → audio.cpp → **Make a config** opens
-   the system's folder picker. Animama matches the folder's `.gguf` files to
-   its family table, writes `animama-tts.json` with loopback-only settings
-   (`127.0.0.1`, a free port other than 8080, never `--cors-origins`,
-   `--ui-management` or another host), and can copy Animama's Pocket voices
-   into `embeddings/` beside a Pocket model, verifying each file's pinned size
-   and SHA-256. It writes nothing else there and replaces an existing config or
-   a different voice file only after the owner agrees. The folder's path stays
-   in the desktop main process, which hands it to a frozen-runtime command
-   (P24); the renderer gets only what the owner sees (file names, the config's
-   path in the start command, the port), and the backend and logs never get it
-   (P25). Self-hosted installations use the guide and the voice command; the
-   desktop app can also start the server (decision 6).
+5. **The desktop app writes the server's config in the owner's models
+   folder** (D22, revised by P28). **Start server** (decision 6) matches the
+   folder's `.gguf` files to the family table, writes `animama-tts.json` with
+   loopback-only settings (`127.0.0.1`, a free port other than 8080, never
+   `--cors-origins`, `--ui-management` or another host), and **Copy Pocket
+   voices** copies Animama's Pocket voices into `embeddings/` beside a Pocket
+   model, verifying each file's pinned size and SHA-256. It writes nothing
+   else there and replaces an existing config or a different voice file only
+   after the owner agrees. The folder's path stays in the desktop main
+   process, which hands it to a frozen-runtime command (P24); the renderer
+   gets only file names relative to it, and the backend and logs never get it
+   (P25). The separate **Make a config** step was removed (P28): an owner who
+   runs the server themselves, and every self-hosted installation, writes the
+   config by hand from the guide and uses the voice command.
 6. **The desktop app can run the owner's server while it is open** (D23).
    App Settings → Voice → audio.cpp → **Start server**:
    - **Inputs:** the owner's `audiocpp_server`, found where Homebrew or

@@ -65,7 +65,6 @@ vi.mock("@/ui/components/select", () => ({
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
 const SCAN: AudiocppFolderScan = {
-  cancelled: false,
   folderName: "models",
   config: "absent",
   configMatches: false,
@@ -157,11 +156,10 @@ afterEach(() => {
 });
 
 describe("Start server (D23)", () => {
-  it("shows Homebrew's audio.cpp and the folder's models, then starts with Metal", async () => {
+  it("shows Homebrew's audio.cpp and scans the folder, then starts with Metal", async () => {
     await render(status());
 
     expect(text()).toContain("/opt/homebrew/bin (Homebrew)");
-    expect(text()).toContain("Qwen3-TTS (1.7B CustomVoice)");
     expect(server.scan).toHaveBeenCalledOnce();
     await click("Start server");
 
@@ -262,7 +260,6 @@ describe("Start server (D23)", () => {
     await render(status({ models: null }));
     await click("Models folder: Choose…");
     expect(server.chooseModels).toHaveBeenCalledOnce();
-    expect(text()).toContain("Qwen3-TTS (1.7B CustomVoice)");
 
     const autostart = document.querySelector<HTMLInputElement>(
       'input[type="checkbox"]',

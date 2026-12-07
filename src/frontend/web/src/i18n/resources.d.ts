@@ -7322,32 +7322,17 @@ export default interface Resources {
           "cuda": "CUDA",
           "vulkan": "Vulkan"
         },
-        "choose": "Make a config…",
-        "commandHelp": "If audiocpp_server is not on your PATH, run ./audiocpp_server from its folder (.\\audiocpp_server.exe on Windows) or give its full path. The address below now points at the server; save it once the server is running.",
-        "copied": "Command copied.",
-        "copy": "Copy command",
-        "copyFailed": "The command could not be copied.",
         "errors": {
-          "audiocpp_folder_not_chosen": "Choose the models folder first.",
           "config_refused": "animama-tts.json in this folder is not an ordinary file, so Animama left it alone.",
           "config_write_failed": "Animama could not write animama-tts.json in this folder.",
           "embeddings_refused": "The embeddings folder beside the Pocket model is not an ordinary folder, so Animama left it alone.",
           "embeddings_write_failed": "Animama could not write to the embeddings folder.",
           "folder_invalid": "Animama could not open that folder.",
-          "generic": "Animama could not make the config.",
           "no_free_port": "No free port was found for the server.",
           "no_models": "Animama recognizes none of the models in this folder.",
           "no_pocket_model": "This folder has no Pocket model."
         },
-        "exists": "This folder already has an animama-tts.json.",
-        "help": "Pick the folder that holds your audio.cpp models. Animama writes animama-tts.json there for the models it recognizes; you still start the server.",
-        "modelVariant": "{{name}} ({{variant}})",
-        "modelsIn": "Models in {{folder}}",
-        "noModels": "Animama recognizes none of the models in this folder. The guide shows how to write a config by hand.",
-        "powershell": "Or in PowerShell:",
-        "replace": "Replace config…",
         "replaceConfirm": "Replace",
-        "replaceDescription": "This folder already has a config. Animama will replace it with one for the models listed here.",
         "replaceTitle": "Replace animama-tts.json?",
         "skipped": {
           "ambiguous": "Left out, matches more than one model: {{files}}",
@@ -7355,7 +7340,6 @@ export default interface Resources {
           "link": "Left out, links rather than files: {{files}}",
           "unknown": "Left out, not recognized: {{files}}"
         },
-        "title": "Make a config",
         "truncated": "This folder holds too many files, so only part of it was searched.",
         "voices": {
           "copy": "Copy Pocket voices",
@@ -7369,9 +7353,7 @@ export default interface Resources {
           "replaceTitle": "Replace the different voice files?",
           "replaced": "Replaced: {{voices}}",
           "sourcesFailed": "Animama could not read its own Pocket voices, so none were copied."
-        },
-        "write": "Write config",
-        "written": "Config written for port {{port}}. Start the server with:"
+        }
       },
       "models": {
         "choosePerAnima": "Choose a model and a voice for each Anima in its Voice section.",

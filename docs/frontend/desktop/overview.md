@@ -160,11 +160,9 @@ destroyed windows stop receiving events. Update controls also require the main
 window and accept zero arguments; recovery can open only the fixed backup folder.
 The login item accepts only a boolean from the main window.
 audio.cpp setup (`desktop/src/main-process/audiocpp/setup.ts`, ADR 0042
-decision 5) also admits only the main window: main shows the system's folder
-picker and keeps the chosen folder, then runs the embedded runtime's
-`audiocpp-setup` command on it. Requests carry only a backend name and a
-replace flag, never a path; replies carry file names relative to the folder,
-the port and the start commands.
+decision 5) runs the embedded runtime's `audiocpp-setup` command on the models
+folder the server uses. Main keeps the folder; replies carry only file names
+relative to it.
 The audio.cpp server (`desktop/src/main-process/audiocpp/server.ts`, ADR 0042
 decision 6) is the owner's own `audiocpp_server`, run while the app is open:
 - **Program:** found under Homebrew or on `PATH`, or chosen in main's picker.

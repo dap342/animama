@@ -1,8 +1,9 @@
-"""Make an audio.cpp server config and install Animama's Pocket voices in a models folder (spec #962 D22).
+"""Make an audio.cpp server config and install Animama's Pocket voices in a models folder (spec #962 D22, D23).
 
-One implementation serves two callers (plan P24): the desktop app, through the
-frozen runtime's ``audiocpp-setup`` command with a folder the owner picked, and
-``scripts/models/audiocpp_pocket_voices.py``, which imports the voice copy.
+One implementation serves two callers (plan P24): the desktop app's Start
+server, through the frozen runtime's ``audiocpp-setup`` command with the
+owner's models folder, and ``scripts/models/audiocpp_pocket_voices.py``, which
+imports the voice copy.
 
 - **Scan:** find the ``.gguf`` files under a models folder and match each to one
   audio.cpp family by the family table's variant markers or measured file

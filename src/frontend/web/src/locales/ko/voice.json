@@ -7,12 +7,6 @@
       "unreadable": "이 브라우저에서 녹음을 읽을 수 없습니다. WAV, MP3 또는 Ogg 파일을 사용하세요."
     },
     "config": {
-      "title": "설정 파일 만들기",
-      "help": "audio.cpp 모델이 있는 폴더를 선택하세요. Animama가 인식한 모델용 animama-tts.json을 그 폴더에 씁니다. 서버는 직접 시작해야 합니다.",
-      "choose": "설정 파일 만들기…",
-      "modelsIn": "{{folder}}의 모델",
-      "modelVariant": "{{name}} ({{variant}})",
-      "noModels": "이 폴더에는 Animama가 인식하는 모델이 없습니다. 설정 파일을 직접 쓰는 방법은 가이드에 있습니다.",
       "skipped": {
         "unknown": "제외됨(인식되지 않음): {{files}}",
         "ambiguous": "제외됨(여러 모델에 해당함): {{files}}",
@@ -27,18 +21,8 @@
         "vulkan": "Vulkan",
         "cuda": "CUDA"
       },
-      "write": "설정 파일 쓰기",
-      "exists": "이 폴더에는 이미 animama-tts.json이 있습니다.",
-      "replace": "설정 파일 바꾸기…",
       "replaceTitle": "animama-tts.json을 바꿀까요?",
-      "replaceDescription": "이 폴더에는 이미 설정 파일이 있습니다. 여기에 표시된 모델용 설정 파일로 바꿉니다.",
       "replaceConfirm": "바꾸기",
-      "written": "포트 {{port}}용 설정 파일을 썼습니다. 다음 명령으로 서버를 시작하세요:",
-      "powershell": "PowerShell에서는:",
-      "commandHelp": "audiocpp_server가 PATH에 없으면 그 폴더에서 ./audiocpp_server(Windows에서는 .\\audiocpp_server.exe)로 실행하거나 전체 경로를 지정하세요. 아래 주소가 이제 이 서버를 가리킵니다. 서버가 실행되면 저장하세요.",
-      "copy": "명령 복사",
-      "copied": "명령을 복사했습니다.",
-      "copyFailed": "명령을 복사할 수 없습니다.",
       "voices": {
         "copy": "PocketTTS 음성 복사",
         "missing_other": "서버에 아직 없는 음성이 {{count}}개 있습니다.",
@@ -59,9 +43,7 @@
         "no_free_port": "서버에 쓸 빈 포트를 찾지 못했습니다.",
         "no_pocket_model": "이 폴더에는 Pocket 모델이 없습니다.",
         "embeddings_refused": "Pocket 모델 옆의 embeddings 폴더가 일반 폴더가 아니라서 그대로 두었습니다.",
-        "embeddings_write_failed": "embeddings 폴더에 쓸 수 없습니다.",
-        "audiocpp_folder_not_chosen": "먼저 모델 폴더를 선택하세요.",
-        "generic": "설정 파일을 만들 수 없습니다."
+        "embeddings_write_failed": "embeddings 폴더에 쓸 수 없습니다."
       }
     },
     "runner": {

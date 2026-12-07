@@ -8,7 +8,7 @@ reply's server speech and the browser speaks it instead. This command copies
 Animama's own voice-state files there, which give the same voices as the in-app
 Pocket. The server cannot list installed voices when its model path is a GGUF
 file, so ``check`` is how to see what is installed. The desktop app does the
-same from App Settings → Voice → audio.cpp → Make a config; both use the copy,
+same from App Settings → Voice → audio.cpp → Copy Pocket voices; both use the copy,
 check and install in ``animama.runtime.audiocpp_setup``.
 
 Voices come from two places on this computer:
