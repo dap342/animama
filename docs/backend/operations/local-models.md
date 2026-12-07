@@ -143,7 +143,7 @@ speak PocketTTS through it, which spares the browser from running Pocket, and
 offers the **audio.cpp** voice for its other models (App Settings → Voice; each
 Anima chooses a model and voice in its Voice section). Animama never builds or
 downloads audio.cpp or its models
-([ADR 0042](../../adr/0042-owner-run-audiocpp-server.md)). On the desktop app it
+([ADR 0043](../../adr/0043-owner-run-audiocpp-server.md)). On the desktop app it
 can start and stop the audio.cpp you installed; elsewhere you run the server
 yourself. It is tested with audio.cpp 0.9.6 and 0.9.7 on an M5 Mac; other Macs, Windows
 and Linux are unverified.

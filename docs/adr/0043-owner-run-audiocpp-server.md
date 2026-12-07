@@ -1,4 +1,4 @@
-# 0042: Animama connects to an audio.cpp server the owner runs, and never bundles one
+# 0043: Animama connects to an audio.cpp server the owner runs, and never bundles one
 
 - Status: proposed (for owner acceptance with the pull request)
 - Recorded: 2026-11-29

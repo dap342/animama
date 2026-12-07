@@ -326,7 +326,7 @@ owner's approval of the plan accepts them):
   owner, and every phase records it as unrun. This replaces SDLC's per-phase
   full suite for this plan.
 - **P18 — no sample playback** for audio.cpp voices; a possible follow-up.
-- **P19 — ADR 0042** records connecting to an owner-run server instead of
+- **P19 — ADR 0043** records connecting to an owner-run server instead of
   bundling one, and why (no upstream security model, release scope), with the
   token and no-path rules.
 - **P20 — one branch and PR:** `feat/audiocpp-own-server`.
@@ -364,7 +364,7 @@ owner's approval of the plan accepts them):
   never hold it.
 - **P26 — a shorter audio.cpp settings page (2026-12-07, the owner's
   request).** App Settings no longer warns about a server without a token; the
-  guide and ADR 0042 explain the exposure. Start server lists no folder models,
+  guide and ADR 0043 explain the exposure. Start server lists no folder models,
   only files left out and folder problems (Make a config still lists them).
   The Pocket voice copy shows only how many are missing, the button and
   problems. Pocket models are listed under **Models on this server** like the
@@ -383,7 +383,8 @@ owner's approval of the plan accepts them):
   line (the same 63 families; `check` requires the layout). The shared Pocket
   text fixture keeps 47 of its 288 cases, one per rule. Tests whose behaviour a
   kept test at another layer checks, and settings tests that only checked copy
-  text, were removed.
+  text, were removed. Main's ADR 0042 (the Linux AppImage) was merged first,
+  so this plan's ADR is 0043.
 - **P29 — Make a config removed (2026-12-07, the owner's request; revises D22
   and Q8.5).** **Start server** writes the config in the models folder the
   owner chose, and **Copy Pocket voices** sits beside it, through the same
@@ -552,11 +553,11 @@ Scope: "Run an audio.cpp server" in `docs/backend/operations/local-models.md`
 and `--no-ui`, never `--cors-origins` or `--ui-management`; restarting after
 adding models; `bearer_auth` and the token; Compose and the Linux bridge
 address; installing Pocket voices); `voice-and-speech.md`; `voice.md`; ADR
-0042 (P19); a release-note entry.
+0043 (P19); a release-note entry.
 
 #### Outcome
 
-2026-11-29, from `ef2a5c899`: the guide, backend and frontend docs, ADR 0042
+2026-11-29, from `ef2a5c899`: the guide, backend and frontend docs, ADR 0043
 (indexed as proposed) and the voices command in `scripts/models/README.md`.
 Deviation: there is no release-notes file, so the entry and its evidence limits
 (an M5 Mac only) go in the PR description. Checked by a link and anchor check
@@ -635,7 +636,7 @@ a path.
   Mitigations: loopback forced on the command line; never the WebUI, its
   management or CORS; running only while Animama is open (Q8.1); the token
   whenever the build honours it (Q8.4). The planned visible warning was later
-  removed (P26); the guide and ADR 0042 explain the exposure.
+  removed (P26); the guide and ADR 0043 explain the exposure.
 - Animama runs only a program the owner picked or Homebrew installed (a
   regular file not writable by others), never one a request names.
 - A config that enables the WebUI, its management, CORS, an extra listener or

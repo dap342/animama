@@ -12,6 +12,7 @@ import {
   createLocaleBridge,
   createLoginItemBridge,
   createMenuBridge,
+  createMenuEntryBridge,
   createRuntimeBridge,
   createUpdatesBridge,
 } from "./main-process/runtime/runtime-preload.cjs";
@@ -42,4 +43,5 @@ contextBridge.exposeInMainWorld("animamaDesktop", {
   loginItem: createLoginItemBridge(),
   menu: createMenuBridge(),
   audiocppServer: createAudiocppServerBridge(),
+  menuEntry: createMenuEntryBridge(),
 });
