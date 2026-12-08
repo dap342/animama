@@ -17,6 +17,10 @@
 <p align="center">
   <b>News</b>
   <br>
+  December 8, 2026 · Speak with open voice models on your own computer through <a href="docs/backend/operations/local-models.md#run-an-audiocpp-server">audio.cpp</a> (from source now, in the next release)
+  <br>
+  November 28, 2026 · <a href="https://github.com/raymond-van/animama/releases/tag/v0.1.7">Animama 0.1.7</a>: sign in with your ChatGPT plan, show your Anima images, generate Gestures, Windows 10 and more
+  <br>
   November 18, 2026 · Animama has officially launched and is open source
 </p>
 
