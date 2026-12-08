@@ -774,14 +774,14 @@ API keys), the token in the owner-only secrets file and the rest in the
 worktree `.env`, both selected through `COMPOSE_ENV_FILES`.
 
 - **Capability and offers:** `/v1/runtime-capabilities` reports
-  `custom_tts {voices: ["ganyu", "aino"], default_voice: "ganyu"}` and no
+  `custom_tts {voices: ["voice1", "voice2"], default_voice: "voice1"}` and no
   credential. App Settings → Voice lists the provider beside PocketTTS,
   ElevenLabs and Gemini; selecting it saves the default preference. The
   setup wizard's voice step offers only PocketTTS and ElevenLabs — the
   provider is correctly absent from setup.
 - **Per-Anima voice:** Behavior → Voices shows the inherited "Custom voice
   (app)" provider, the server-voice select lists exactly the configured
-  voices, and choosing `aino` saves (`speech.custom_tts.voice`) with the
+  voices, and choosing `voice2` saves (`speech.custom_tts.voice`) with the
   "Voice saved." notice and the privacy line under it.
 - **Spoken reply:** with the voice chosen, a chat turn flows end to end —
   the backend POSTs the sentence batch (reference-server log: `POST /v1/tts

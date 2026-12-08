@@ -74,7 +74,7 @@ def _configured_settings(tmp_path: Path) -> Settings:
         tmp_path,
         custom_tts_url=BASE_URL,
         custom_tts_token=TOKEN,
-        custom_tts_voices="ganyu, aino, ganyu",
+        custom_tts_voices="voice1, voice2, voice1",
     )
 
 
@@ -82,8 +82,8 @@ def _config() -> CustomTtsServerConfig:
     return CustomTtsServerConfig(
         base_url=BASE_URL,
         token=TOKEN,
-        voices=("ganyu", "aino"),
-        default_voice="ganyu",
+        voices=("voice1", "voice2"),
+        default_voice="voice1",
         timeout_seconds=5.0,
     )
 
@@ -143,22 +143,22 @@ def test_chat_options_keep_custom_tts_and_drop_every_model_id() -> None:
 
 
 def test_custom_tts_capability_defaults_and_validation() -> None:
-    capability = custom_tts_capability((" ganyu ", "aino"))
-    assert capability.voices == ["ganyu", "aino"]
-    assert capability.default_voice == "ganyu"
-    assert custom_tts_capability(("ganyu", "aino"), default_voice="aino").default_voice == "aino"
-    assert custom_tts_capability(("ganyu", "aino"), default_voice="unknown").default_voice == "ganyu"
+    capability = custom_tts_capability((" voice1 ", "voice2"))
+    assert capability.voices == ["voice1", "voice2"]
+    assert capability.default_voice == "voice1"
+    assert custom_tts_capability(("voice1", "voice2"), default_voice="voice2").default_voice == "voice2"
+    assert custom_tts_capability(("voice1", "voice2"), default_voice="unknown").default_voice == "voice1"
     with pytest.raises(ValueError):
         custom_tts_capability(())
 
 
 def test_custom_voice_or_default_falls_back_to_the_configured_default() -> None:
-    voices = ("ganyu", "aino")
-    assert custom_voice_or_default("ganyu", voices, "ganyu") == "ganyu"
-    assert custom_voice_or_default("aino", voices, "ganyu") == "aino"
-    assert custom_voice_or_default("unknown", voices, "ganyu") == "ganyu"
-    assert custom_voice_or_default(None, voices, "ganyu") == "ganyu"
-    assert custom_voice_or_default("", voices, "ganyu") == "ganyu"
+    voices = ("voice1", "voice2")
+    assert custom_voice_or_default("voice1", voices, "voice1") == "voice1"
+    assert custom_voice_or_default("voice2", voices, "voice1") == "voice2"
+    assert custom_voice_or_default("unknown", voices, "voice1") == "voice1"
+    assert custom_voice_or_default(None, voices, "voice1") == "voice1"
+    assert custom_voice_or_default("", voices, "voice1") == "voice1"
 
 
 # Environment configuration
@@ -167,23 +167,23 @@ def test_custom_voice_or_default_falls_back_to_the_configured_default() -> None:
 def test_settings_parse_the_custom_tts_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ANIMAMA_CUSTOM_TTS_URL", BASE_URL)
     monkeypatch.setenv("ANIMAMA_CUSTOM_TTS_TOKEN", TOKEN)
-    monkeypatch.setenv("ANIMAMA_CUSTOM_TTS_VOICES", "ganyu, aino, ganyu,")
+    monkeypatch.setenv("ANIMAMA_CUSTOM_TTS_VOICES", "voice1, voice2, voice1,")
     settings = _settings(tmp_path)
 
     assert settings.custom_tts_url == BASE_URL
     assert settings.custom_tts_token == TOKEN
-    assert settings.custom_tts_voices == ("ganyu", "aino")
+    assert settings.custom_tts_voices == ("voice1", "voice2")
     assert settings.custom_tts_default_voice is None
     assert settings.custom_tts_timeout_seconds == 60.0
     assert settings.custom_tts_max_in_flight == 2
     # The token is operator-only: it never shows in a settings representation.
     assert TOKEN not in repr(settings)
 
-    monkeypatch.setenv("ANIMAMA_CUSTOM_TTS_DEFAULT_VOICE", "aino")
+    monkeypatch.setenv("ANIMAMA_CUSTOM_TTS_DEFAULT_VOICE", "voice2")
     monkeypatch.setenv("ANIMAMA_CUSTOM_TTS_TIMEOUT_SECONDS", "30")
     monkeypatch.setenv("ANIMAMA_CUSTOM_TTS_MAX_IN_FLIGHT", "4")
     overridden = _settings(tmp_path)
-    assert overridden.custom_tts_default_voice == "aino"
+    assert overridden.custom_tts_default_voice == "voice2"
     assert overridden.custom_tts_timeout_seconds == 30.0
     assert overridden.custom_tts_max_in_flight == 4
 
@@ -230,7 +230,7 @@ async def test_local_runtime_capabilities_offer_custom_tts_only_when_configured(
     assert unconfigured["custom_tts"] is None
 
     configured = await _local_capabilities(async_session, tmp_path, _configured_settings(tmp_path))
-    assert configured["custom_tts"] == {"voices": ["ganyu", "aino"], "default_voice": "ganyu"}
+    assert configured["custom_tts"] == {"voices": ["voice1", "voice2"], "default_voice": "voice1"}
     # The capability describes the offer; the token never reaches the browser.
     assert TOKEN not in json.dumps(configured)
 
@@ -276,7 +276,7 @@ async def test_fetch_posts_one_bearer_request_and_returns_the_wav() -> None:
         base_url=BASE_URL,
         token=TOKEN,
         text="Hello there.",
-        voice="ganyu",
+        voice="voice1",
         language_code=None,
         timeout_seconds=5.0,
         transport=transport,
@@ -289,13 +289,13 @@ async def test_fetch_posts_one_bearer_request_and_returns_the_wav() -> None:
     assert str(request.url) == "https://voices.example.test/v1/tts"
     assert request.headers["Authorization"] == f"Bearer {TOKEN}"
     assert request.headers["Accept"] == "audio/wav"
-    assert json.loads(request.content) == {"text": "Hello there.", "voice": "ganyu", "language_code": None}
+    assert json.loads(request.content) == {"text": "Hello there.", "voice": "voice1", "language_code": None}
 
     await fetch_custom_tts_wav(
         base_url=BASE_URL,
         token=TOKEN,
         text="こんにちは。",
-        voice="aino",
+        voice="voice2",
         language_code="ja",
         timeout_seconds=5.0,
         transport=_transport(body=wav),
@@ -311,7 +311,7 @@ async def test_fetch_keeps_the_url_path_prefix() -> None:
         base_url="https://tunnel.example.test/prefix/",
         token=TOKEN,
         text="Hi.",
-        voice="ganyu",
+        voice="voice1",
         language_code=None,
         timeout_seconds=5.0,
         transport=_transport(requests=requests),
@@ -327,7 +327,7 @@ async def test_fetch_maps_non_200_answers_to_status_only_errors(status_code: int
             base_url=BASE_URL,
             token=TOKEN,
             text="Hello.",
-            voice="ganyu",
+            voice="voice1",
             language_code=None,
             timeout_seconds=5.0,
             transport=_transport(status=status_code, body=b"the server's own words"),
@@ -349,7 +349,7 @@ async def test_fetch_never_follows_a_redirect() -> None:
             base_url=BASE_URL,
             token=TOKEN,
             text="Hello.",
-            voice="ganyu",
+            voice="voice1",
             language_code=None,
             timeout_seconds=5.0,
             transport=httpx.MockTransport(handler),
@@ -372,7 +372,7 @@ async def test_fetch_refuses_a_redirect_to_another_origin() -> None:
             base_url=BASE_URL,
             token=TOKEN,
             text="Hello.",
-            voice="ganyu",
+            voice="voice1",
             language_code=None,
             timeout_seconds=5.0,
             transport=httpx.MockTransport(handler),
@@ -389,7 +389,7 @@ async def test_fetch_refuses_oversized_audio(monkeypatch: pytest.MonkeyPatch) ->
             base_url=BASE_URL,
             token=TOKEN,
             text="Hello.",
-            voice="ganyu",
+            voice="voice1",
             language_code=None,
             timeout_seconds=5.0,
             transport=_transport(body=_wav(frames=100)),
@@ -410,7 +410,7 @@ async def test_fetch_propagates_network_and_timeout_errors(failure_type: type[Ex
             base_url=BASE_URL,
             token=TOKEN,
             text="Hello.",
-            voice="ganyu",
+            voice="voice1",
             language_code=None,
             timeout_seconds=5.0,
             transport=httpx.MockTransport(handler),
@@ -425,7 +425,7 @@ async def test_prepare_without_configuration_is_refused(tmp_path: Path) -> None:
     service = LocalCustomTtsSpeech(_settings(tmp_path))
     with pytest.raises(ProductRefusal) as refused:
         await prepare_custom_finalized_speech(
-            config=None, voice_id="ganyu", run_id="run-1", text="Hello.", language_code=None
+            config=None, voice_id="voice1", run_id="run-1", text="Hello.", language_code=None
         )
     assert refused.value.code == CUSTOM_TTS_NOT_CONFIGURED_CODE
     assert refused.value.status_code == 503
@@ -433,7 +433,7 @@ async def test_prepare_without_configuration_is_refused(tmp_path: Path) -> None:
     with pytest.raises(ProductRefusal):
         await service.prepare_finalized(
             RequestPrincipal(id="user-1"),
-            voice_id="ganyu",
+            voice_id="voice1",
             anima_id="anima-1",
             run_id="run-1",
             text="Hello.",
@@ -446,13 +446,13 @@ async def test_prepare_without_configuration_is_refused(tmp_path: Path) -> None:
 @pytest.mark.asyncio
 async def test_prepare_validates_the_voice_against_the_configured_list() -> None:
     config = _config()
-    for stored, resolved in (("unknown", "ganyu"), ("", "ganyu"), ("aino", "aino")):
+    for stored, resolved in (("unknown", "voice1"), ("", "voice1"), ("voice2", "voice2")):
         prepared = await prepare_custom_finalized_speech(
             config=config, voice_id=stored, run_id="run-1", text="Hello.", language_code="ja"
         )
         assert prepared.voice_id == resolved
     anonymous = await prepare_custom_finalized_speech(
-        config=config, voice_id="ganyu", run_id=None, text="Hello.", language_code=None
+        config=config, voice_id="voice1", run_id=None, text="Hello.", language_code=None
     )
     assert anonymous.run_id.startswith("tts-")
     assert anonymous.model_id == "custom"
@@ -484,7 +484,7 @@ async def _collect(prepared, *, config: CustomTtsServerConfig) -> list[dict[str,
 
 
 async def _prepared(**overrides: Any):
-    values: dict[str, Any] = {"run_id": "run-1", "voice_id": "ganyu", "text": "Hello there.", "language_code": "ja"}
+    values: dict[str, Any] = {"run_id": "run-1", "voice_id": "voice1", "text": "Hello there.", "language_code": "ja"}
     values.update(overrides)
     return await prepare_custom_finalized_speech(config=_config(), **values)
 
@@ -501,7 +501,7 @@ async def test_stream_sends_one_request_and_reframes_the_wav(monkeypatch: pytest
         "base_url": BASE_URL,
         "token": TOKEN,
         "text": "Hello there.",
-        "voice": "ganyu",
+        "voice": "voice1",
         "language_code": "ja",
         "timeout_seconds": 5.0,
     }
@@ -612,8 +612,8 @@ async def test_stream_names_a_disallowed_base_url_safely(
     disallowed = CustomTtsServerConfig(
         base_url="http://gpu.example.test:8000",
         token=TOKEN,
-        voices=("ganyu",),
-        default_voice="ganyu",
+        voices=("voice1",),
+        default_voice="voice1",
         timeout_seconds=5.0,
     )
     prepared = await _prepared()

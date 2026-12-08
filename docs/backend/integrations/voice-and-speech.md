@@ -346,7 +346,7 @@ import wave
 from fastapi import FastAPI, HTTPException, Request, Response
 
 TOKEN = "dev-token"  # any string; send the same one as ANIMAMA_CUSTOM_TTS_TOKEN
-VOICES = ["ganyu", "aino"]
+VOICES = ["voice1", "voice2"]
 
 app = FastAPI()
 
@@ -385,7 +385,7 @@ def tts(request: Request, body: dict) -> Response:
 ```
 
 Run it with `ANIMAMA_CUSTOM_TTS_URL=http://127.0.0.1:8001
-ANIMAMA_CUSTOM_TTS_TOKEN=dev-token ANIMAMA_CUSTOM_TTS_VOICES=ganyu,aino`
+ANIMAMA_CUSTOM_TTS_TOKEN=dev-token ANIMAMA_CUSTOM_TTS_VOICES=voice1,voice2`
 pointed at the backend, and chat to hear the tone.
 
 ### Behavior

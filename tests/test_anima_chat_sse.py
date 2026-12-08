@@ -1955,8 +1955,8 @@ def _configure_custom_voice_server(monkeypatch) -> None:
         lambda _settings: custom_tts_service.CustomTtsServerConfig(
             base_url="https://voices.example.test",
             token="server-token-for-route-tests",
-            voices=("ganyu", "aino"),
-            default_voice="ganyu",
+            voices=("voice1", "voice2"),
+            default_voice="voice1",
             timeout_seconds=5.0,
         ),
     )
@@ -4939,7 +4939,9 @@ async def test_chat_sse_custom_tts_streams_each_sentence_with_the_anima_voice(mo
 
     async def _custom_settings(self, *, user_id: str, anima_id: str) -> object:
         voice_reads.append(anima_id)
-        return SimpleNamespace(preferences={"speech": {"tts_provider": "custom_tts", "custom_tts": {"voice": "ganyu"}}})
+        return SimpleNamespace(
+            preferences={"speech": {"tts_provider": "custom_tts", "custom_tts": {"voice": "voice1"}}}
+        )
 
     monkeypatch.setattr(_FakeAnimaSettings, "get", _custom_settings)
     prepared_calls = _install_custom_speech(
@@ -4960,7 +4962,7 @@ async def test_chat_sse_custom_tts_streams_each_sentence_with_the_anima_voice(mo
     assert [call["text"] for call in prepared_calls] == ["First sentence.", "Second sentence."]
     # The turn reads the Anima's stored voice name once; the service validates it.
     assert voice_reads == ["anima-1"]
-    assert [call["voice_id"] for call in prepared_calls] == ["ganyu", "ganyu"]
+    assert [call["voice_id"] for call in prepared_calls] == ["voice1", "voice1"]
     # The conversation language is a hint each batch carries to the server.
     assert [call["language_code"] for call in prepared_calls] == ["ja", "ja"]
     second_audio_index = next(index for index, chunk in enumerate(chunks) if '"audio_base64": "SECOND"' in chunk)

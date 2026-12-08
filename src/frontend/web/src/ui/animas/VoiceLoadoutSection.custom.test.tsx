@@ -91,10 +91,10 @@ describe("Custom voice-server choice", () => {
     fixtures.selects.length = 0;
     fixtures.items.length = 0;
     fixtures.customCapability = {
-      voices: ["ganyu", "aino"],
-      default_voice: "ganyu",
+      voices: ["voice1", "voice2"],
+      default_voice: "voice1",
     };
-    fixtures.animaSpeech = { custom_tts: { voice: "ganyu" } };
+    fixtures.animaSpeech = { custom_tts: { voice: "voice1" } };
   });
 
   /** The voice select: the last one the loadout renders. */
@@ -108,27 +108,27 @@ describe("Custom voice-server choice", () => {
 
   it("lists the configured server's voices with the saved one selected", () => {
     const select = renderVoiceSelect();
-    expect(fixtures.items).toContain("ganyu");
-    expect(fixtures.items).toContain("aino");
-    expect(select.value).toBe("ganyu");
+    expect(fixtures.items).toContain("voice1");
+    expect(fixtures.items).toContain("voice2");
+    expect(select.value).toBe("voice1");
   });
 
   it("shows the voice the backend will speak when the saved name is unknown", () => {
     fixtures.animaSpeech = { custom_tts: { voice: "NotAVoice" } };
-    expect(renderVoiceSelect().value).toBe("ganyu");
+    expect(renderVoiceSelect().value).toBe("voice1");
   });
 
   it("saves the chosen voice where the backend reads it", async () => {
-    await renderVoiceSelect().onValueChange!("aino");
+    await renderVoiceSelect().onValueChange!("voice2");
     expect(fixtures.update).toHaveBeenCalledWith({
-      speech: { custom_tts: { voice: "aino" } },
+      speech: { custom_tts: { voice: "voice2" } },
     });
   });
 
   it("offers no custom voice server without the capability", () => {
     fixtures.customCapability = null;
     renderToStaticMarkup(<AnimaVoicesEditor />);
-    expect(fixtures.items).not.toContain("ganyu");
+    expect(fixtures.items).not.toContain("voice1");
     expect(fixtures.items).not.toContain("custom_tts");
   });
 });
