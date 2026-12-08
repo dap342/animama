@@ -214,8 +214,8 @@ pose time, resolved skeleton bones, the `idea-bulb` event and its
 The bulb event starts 2.6 s into the clip, so the check waits past it.
 Screenshot and observation attachments retain the rendering evidence; the known
 single unresolved sample-avatar bone is allowed. No Included Gesture plays a
-Scene Effect; active Scene Effect coverage comes from the imported Gesture and
-Reaction in `accountless-imported-playback.spec.ts`. The focused pose test permits only
+Scene Effect; the Library Reaction journey below covers Scene Effect playback.
+The focused pose test permits only
 reads and gesture-preview preparation requests; it does not select an Anima
 through saved settings, chat, upload or play audio. Optional Local Mixamo VRMA
 playback and imported animation acceptance remain separate. Run this focused check on an already initialized
@@ -271,20 +271,13 @@ pnpm e2e:list -- --project chromium --grep "local content sharing"
 pnpm e2e:test -- --project chromium --grep "local content sharing"
 ```
 
-The `imported playback` group follows ZIP imports through Library previews,
-applicable creator routes, and separate FX/Sound handoffs into new Gestures and
-Reactions. Assertions bind playback to the exact imported item and revision;
-they check advancing clocks, active effects, expressions and decoded audio rather
-than treating a successful import as playback evidence. Its complete-Anima test
-also checks imported Avatar/Appearance provenance and loadout playback. The
-starter closure is large, so its revision-guarded cleanup has a thirty-minute
+The `imported playback` group's `@complete-anima` test exports and imports a
+complete Anima, checks imported Avatar/Appearance provenance and plays an
+imported Gesture and Reaction from its loadout. Assertions bind playback to the
+exact imported item and revision; they check advancing clocks, active effects
+and expressions rather than treating a successful import as playback evidence.
+The starter closure is large, so its revision-guarded cleanup has a thirty-minute
 test budget. This is browser playback evidence, not speaker-listening acceptance.
-
-Use the signals owned by each creator. Particle authoring renders directly through
-Quarks, so its proof isolates moving canvas pixels instead of reading the Avatar's
-particle controller. Scene authoring owns Play/Stop independently of runtime
-expiry; its proof checks loaded image layers, marquee motion and removal on Stop.
-Library, Action and Anima playback retain their runtime controller assertions.
 
 ```bash
 pnpm e2e:list -- --project chromium --grep "imported playback"
