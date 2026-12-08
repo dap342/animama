@@ -14,15 +14,14 @@
   <a href="README.zh-Hans.md">简体中文</a>
 </p>
 
-<p align="center">
-  <b>News</b>
-  <br>
-  12/08/26 · Added <a href="docs/backend/operations/local-models.md#run-an-audiocpp-server">audio.cpp</a> TTS integration
-  <br>
-  11/28/26 · <a href="https://github.com/raymond-van/animama/releases/tag/v0.1.7">Animama 0.1.7</a> released: ChatGPT sign-in, image input, Gesture generation and more
-  <br>
-  11/18/26 · Animama has officially launched and is open source
-</p>
+<div align="center">
+  <table>
+    <tr><th colspan="2">News</th></tr>
+    <tr><td>12/08/26</td><td>Added <a href="docs/backend/operations/local-models.md#run-an-audiocpp-server">audio.cpp</a> TTS integration</td></tr>
+    <tr><td>11/28/26</td><td><a href="https://github.com/raymond-van/animama/releases/tag/v0.1.7">Animama 0.1.7</a> released: ChatGPT sign-in, image input, Gesture generation and more</td></tr>
+    <tr><td>11/18/26</td><td>Animama has officially launched and is open source</td></tr>
+  </table>
+</div>
 
 # Animama
 

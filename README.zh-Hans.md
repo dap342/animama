@@ -14,15 +14,14 @@
   <a href="README.ko.md">한국어</a>
 </p>
 
-<p align="center">
-  <b>最新动态</b>
-  <br>
-  12/08/26 · 新增 <a href="docs/backend/operations/local-models.md#run-an-audiocpp-server">audio.cpp</a> TTS 集成
-  <br>
-  11/28/26 · <a href="https://github.com/raymond-van/animama/releases/tag/v0.1.7">Animama 0.1.7</a> 发布：ChatGPT 登录、图片输入、动作生成等
-  <br>
-  11/18/26 · Animama 正式发布并开源
-</p>
+<div align="center">
+  <table>
+    <tr><th colspan="2">最新动态</th></tr>
+    <tr><td>12/08/26</td><td>新增 <a href="docs/backend/operations/local-models.md#run-an-audiocpp-server">audio.cpp</a> TTS 集成</td></tr>
+    <tr><td>11/28/26</td><td><a href="https://github.com/raymond-van/animama/releases/tag/v0.1.7">Animama 0.1.7</a> 发布：ChatGPT 登录、图片输入、动作生成等</td></tr>
+    <tr><td>11/18/26</td><td>Animama 正式发布并开源</td></tr>
+  </table>
+</div>
 
 # Animama
 
