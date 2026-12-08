@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from typing import Any, cast
 
 import pytest
@@ -440,6 +441,54 @@ def test_main_structured_response_unexpected_emotional_tone_falls_back_to_neutra
     assert parsed.emotional_tone == "neutral"
     assert parsed.structured["emotional_tone"] == "neutral"
     assert parsed.remember is None
+
+
+@pytest.mark.parametrize(
+    "display",
+    [
+        "Spoken reply with details.",
+        "（Spoken reply with details.）",
+        "(Spoken reply with details.)",
+        "(  Spoken reply with details.  )",
+    ],
+)
+def test_main_structured_response_drops_display_that_only_restates_speech(display: str) -> None:
+    output_type = build_main_response_model(agent_id="direct-chat")
+
+    payload = json.dumps(
+        {
+            "emotional_tone": "happy",
+            "emotional_intensity": 4,
+            "speech": "Spoken reply with details.",
+            "gesture": None,
+            "display": display,
+            "remember": None,
+        }
+    )
+
+    parsed = parse_main_structured_response(payload, output_type)
+
+    assert parsed.display is None
+    assert parsed.structured["display"] is None
+    assert parsed.visible_text == "Spoken reply with details."
+
+
+def test_main_structured_response_keeps_display_that_adds_text() -> None:
+    output_type = build_main_response_model(agent_id="direct-chat")
+
+    parsed = parse_main_structured_response(
+        (
+            '{"emotional_tone":"happy","emotional_intensity":4,'
+            '"speech":"Short spoken reply.",'
+            '"display":"Spoken reply plus narration the chat shows after it.",'
+            '"gesture":null,"remember":null}'
+        ),
+        output_type,
+    )
+
+    assert parsed.display == "Spoken reply plus narration the chat shows after it."
+    assert parsed.structured["display"] == parsed.display
+    assert parsed.visible_text == parsed.display
 
 
 def test_main_structured_stream_parser_non_string_tone_falls_back_to_neutral() -> None:

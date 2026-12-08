@@ -81,7 +81,13 @@ class PyMainAgentResponseBase(BaseModel):
         description="Optional production gesture id; null or empty string means no gesture.",
     )
     speech: str = Field(..., description="Speakable assistant response for text-to-speech")
-    display: str | None = Field(..., description="Optional fuller text to render visually after speech")
+    display: str | None = Field(
+        ...,
+        description=(
+            "Optional fuller text to render visually after speech; "
+            "omit it when it would only restate or quote the speech"
+        ),
+    )
 
     @field_validator("emotional_tone", mode="before")
     @classmethod
@@ -903,7 +909,7 @@ def main_structured_response_from_data(data: Mapping[str, Any]) -> MainStructure
     remember_raw = data.get(MAIN_STRUCTURED_RESPONSE_PART_REMEMBER)
     remember = remember_raw.strip() if isinstance(remember_raw, str) and remember_raw.strip() else None
     speech = speech.strip()
-    if display == speech:
+    if display is not None and _display_is_speech_echo(display, speech):
         display = None
     structured: dict[str, Any] = {
         "emotional_tone": emotional_tone,
@@ -934,6 +940,23 @@ def _strip_markdown_fence(raw_text: str) -> str:
     text = raw_text.strip()
     match = _MARKDOWN_FENCE.match(text)
     return match.group("body").strip() if match else text
+
+
+def _display_is_speech_echo(display: str, speech: str) -> bool:
+    """True when ``display`` only restates the ``speech`` text.
+
+    Models occasionally copy the spoken reply into ``display`` wrapped in
+    parentheses (full-width or ASCII). Such a restatement is not fuller text;
+    it renders as a duplicate chat bubble, so the reply keeps one visible text.
+    """
+
+    if display == speech:
+        return True
+    for open_paren, close_paren in (("（", "）"), ("(", ")")):
+        if display.startswith(open_paren) and display.endswith(close_paren):
+            if display[1:-1].strip() == speech:
+                return True
+    return False
 
 
 def _json_object_candidate(raw_text: str) -> dict[str, Any] | None:
