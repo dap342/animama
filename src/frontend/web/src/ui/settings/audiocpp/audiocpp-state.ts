@@ -116,21 +116,6 @@ export function audiocppTokenText(
 }
 
 /**
- * Whether to warn that the server takes requests from anything on this
- * computer: it listed its models although Animama sent no token. A server
- * built with `bearer_auth` answers `/health` without one but refuses the
- * model list, which shows as its `audiocpp_unauthorized` reason instead.
- */
-export function warnsWithoutToken(status: PyAudiocppStatus): boolean {
-  return (
-    status.configured &&
-    status.reachable === true &&
-    !status.reason &&
-    status.token !== "configured"
-  );
-}
-
-/**
  * A model's name as the lists show it: the family's name and its variant,
  * which some family names already carry (BreezeTTS 2, Ming 3.0 TTS 0.5B).
  */

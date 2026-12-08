@@ -51,7 +51,7 @@ export function guardedPlatform(
  * has none (macOS). The guard's stdin is its lifeline: closing it, or Electron
  * exiting, stops the service.
  */
-function spawnService(
+export function spawnService(
   executable: string,
   args: string[],
   env: NodeJS.ProcessEnv,

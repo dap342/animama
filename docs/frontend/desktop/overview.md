@@ -164,8 +164,8 @@ Renderer access to Electron goes through `window.animamaDesktop`, exposed by the
 sandboxed preload at `desktop/src/preload.cts`.
 
 API version 2 identifies the platform and window role and groups runtime,
-credential, feature-pack, update, login item, menu, fullscreen, title bar, PiP,
-Quick Chat, shortcut and locale methods.
+credential, feature-pack, update, login item, menu, audio.cpp setup and
+server, fullscreen, title bar, PiP, Quick Chat, shortcut and locale methods.
 See `desktop/src/preload.cts` for the complete surface.
 
 The preload source uses `.cts` and is bundled to `dist/preload.cjs` after
@@ -184,6 +184,21 @@ versions, hashes, or commands. Progress subscriptions return cleanup functions;
 destroyed windows stop receiving events. Update controls also require the main
 window and accept zero arguments; recovery can open only the fixed backup folder.
 The login item accepts only a boolean from the main window.
+audio.cpp setup (`desktop/src/main-process/audiocpp/setup.ts`, ADR 0043
+decision 5) runs the embedded runtime's `audiocpp-setup` command on the models
+folder the server uses. Main keeps the folder; replies carry only file names
+relative to it.
+The audio.cpp server (`desktop/src/main-process/audiocpp/server.ts`, ADR 0043
+decision 6) is the owner's own `audiocpp_server`, run while the app is open:
+- **Program:** found under Homebrew or on `PATH`, or chosen in main's picker.
+- **Launch:** started without a shell, through `spawnService` (inside the
+  process guard on Windows), with `--host 127.0.0.1`, a chosen `--port` and
+  `--no-ui`.
+- **Stop:** stopped before the runtime when the app quits.
+- **State:** settings and a leftover-process record in the profile's
+  `audiocpp-server.json`; output in its own bounded `audiocpp-server.log`.
+- **Requests:** only a backend and a replace flag for start, and a boolean for
+  Start with Animama.
 
 The application menu adds two items of its own to Electron's defaults
 (`application-menu.ts`): **Check for Updates…**, under About on macOS and in

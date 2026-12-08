@@ -11,8 +11,9 @@ audio.cpp server, no bundled engine). Published as parent issue
 authoritative.
 
 Authorized scope: the whole plan, Phases 1–6, by the owner's approval on
-2026-11-28. Phases 7 and 8, added later, are on a pull request stacked on
-this one (P28).
+2026-11-28. Phase 7 (D22) was added on 2026-12-05 with the owner's approval
+to widen PR #979; Phase 8 (D23) was accepted with Q8.1–Q8.6 on 2026-12-07.
+Since P28, Phases 7 and 8 are on a pull request stacked on #979.
 Explicit gates, preserved unless the owner changes them:
 
 - **G1 — Pocket parity listening (owner, after Phase 1, before Phase 5).**
@@ -31,7 +32,7 @@ Explicit gates, preserved unless the owner changes them:
 - **Electron windows:** the agent asks before driving a real Electron window.
 
 Exact-candidate merge approval stays separate. The final desktop release is
-unaffected: nothing here changes what the desktop runtime ships.
+unaffected: the desktop runtime ships no part of audio.cpp.
 
 Planning baseline: `origin/main` at `a9834ae96`; branch
 `feat/audiocpp-own-server`, pushed with the spec and plan at `c228c2e58`; code
@@ -46,7 +47,8 @@ voice per Anima, including a voice cloned from a recording, and replies stream
 from the server with lip-sync at the model's own sample rate. When that server
 serves Pocket, Pocket TTS speaks through it, much faster than the
 single-threaded browser engine, which remains the fallback. Animama ships,
-downloads and launches nothing of audio.cpp. Hosted compositions are
+downloads and launches nothing of audio.cpp (Phase 8 later lets the desktop
+app start the server the owner installed, D23). Hosted compositions are
 unchanged.
 
 Ownership and boundaries:
@@ -60,6 +62,7 @@ Ownership and boundaries:
   is regenerated offline, never hand-edited.
 - **Desktop** (`src/frontend/desktop/`): only the token's vault entry and its
   field in the credentials panel. No process, runtime or packaging change.
+  (Phases 7 and 8 later add the config maker and the managed server.)
 - **Rules:**
   - Only the backend talks to the server, and only on this computer.
   - The token goes only to the configured server's origin, never to the
@@ -79,14 +82,17 @@ Ownership and boundaries:
 - [x] Phase 5, Pocket through the server (high): 2026-11-29, `ef2a5c899`.
 - [x] Phase 6, guidance, docs and ADR (light): done 2026-11-29.
 - [x] Final integration review and full suite: passed 2026-11-29.
-- [x] P28: Phases 7 and 8 moved to the stacked pull request; the diff
-      trimmed: 2026-12-07.
+- [x] Phase 7, Make a config, D22 (high): 2026-12-05, `64809188b`; its
+      settings step was removed by P29 on 2026-12-07.
+- [x] Phase 8, Start server, D23 (high): 2026-12-07, `2b8354ec1`; the 0.9.7
+      contract test waits for the owner.
+- [x] P28 split and trims; P29 Make a config removed: 2026-12-07.
 - [ ] Gate G2: acceptance on the M5 (owner).
 - [ ] Gate G3: Windows check (owner).
 
 ## Surprises & Discoveries
 
-**audio.cpp server (v0.9.6 source and Phase 1 runs):**
+**audio.cpp server (v0.9.6 source and Phase 1 runs; 0.9.7 where named):**
 
 - **No security model, by design:** no authentication, Host or Origin check,
   and `POST /v1/audio/speech` parses JSON whatever the Content-Type, so a web
@@ -128,7 +134,11 @@ Ownership and boundaries:
   and cached per session; `reference_text` is ignored. Upstream packages ship
   only `alba` and `cosette`; Animama's 38 voices use the same layout.
 - **Releases:** the macOS release targets macOS 13.3, is ad-hoc signed and not
-  notarized, and leaves `ENGINE_ENABLE_NATIVE_CPU` on.
+  notarized, and leaves `ENGINE_ENABLE_NATIVE_CPU` on. `brew install audio-cpp`
+  builds 0.9.7 with Metal and puts `audiocpp_server` and
+  `audiocpp_model_manager` on `PATH`. In 0.9.7 the command-line `--host`,
+  `--port` and `--no-ui` override the config, and `--help` prints the line
+  Animama's probe looks for.
 
 **Phase 1 measurements (M5):**
 
@@ -160,12 +170,18 @@ Ownership and boundaries:
   server's models unless it checks that a server is set.
 - `pnpm -s desktop:test` fails without a reason (the silent flag reaches the
   packaging probe's nested pnpm); run it without `-s`.
+- Since Phase 7 the voice script loads the backend's domain package: stock
+  macOS Python 3.9 stops at import; 3.12.13 and 3.15 work; 3.11, the stated
+  minimum, is untried.
+- PowerShell also ends a single-quoted string at U+2018–U+201B, so quoting
+  doubles each of them.
 
 ## Decision Log
 
 Spec decisions D1–D21 are in the
-[spec](audiocpp-tts-spec.md#open-questions-and-decisions). Planning decisions
-(proposed in this plan; the owner's approval of the plan accepts them):
+[spec](audiocpp-tts-spec.md#open-questions-and-decisions), with D22 (Phase 7)
+and D23 (Phase 8) added later. Planning decisions (proposed in this plan; the
+owner's approval of the plan accepts them):
 
 - **P1 — storage.** Migration `0005_audiocpp_server` adds a single-row
   `audiocpp_server_settings` table: `base_url` (required) and
@@ -290,7 +306,7 @@ Spec decisions D1–D21 are in the
   option and an "audio.cpp server" section: address, token (a field on
   desktop, the variable names on self-host), status and version, the Pocket
   model choice, the model list with family facts and the language notice, the
-  no-token warning and a guide link. The Anima's Voice
+  no-token warning (removed by P26) and a guide link. The Anima's Voice
   section holds model and voice pickers and audio.cpp clones. Setup and Create
   Anima are unchanged, as for Gemini. App Settings never rewrites a saved
   `audiocpp` choice while the server is briefly unreachable.
@@ -330,6 +346,31 @@ Spec decisions D1–D21 are in the
   fails inside the stream. Since Phase 5 a `pocket_tts` turn with
   `transport: "server"` reads the port too (`product_http/chat/stream.py`).
   Cloud is not changed in this plan (D1).
+- **P24 — one implementation for the config and the voice copy (Phase 7).**
+  `src/backend/animama/runtime/audiocpp_setup.py`, standard library only,
+  scans a models folder, writes the config and installs Pocket voices. The
+  desktop runs it through the frozen backend (`animama-runtime audiocpp-setup
+  …`), which carries the family table, the model-asset catalog and the runtime
+  manifest that pins the core voices. The voices script imports its copy,
+  check and install, so the rules (pinned size and SHA-256 while copying,
+  identical files left alone, no overwrite without `--replace`, symlinks
+  refused) exist once.
+- **P25 — the chosen folder stays in the desktop main process (Phase 7).** The
+  native picker runs in main, which passes the path to the child as an
+  argument. IPC carries only the owner's choices (backend, replace or not);
+  replies carry file names relative to the folder, the port and the config's
+  path for the start command (since P29, only file names). Nothing sends the
+  path to the backend, and the child prints only codes on failure, so logs
+  never hold it.
+- **P26 — a shorter audio.cpp settings page (2026-12-07, the owner's
+  request).** App Settings no longer warns about a server without a token; the
+  guide and ADR 0043 explain the exposure. Start server lists no folder models,
+  only files left out and folder problems (Make a config still lists them).
+  The Pocket voice copy shows only how many are missing, the button and
+  problems. Pocket models are listed under **Models on this server** like the
+  rest, and the Pocket choice shows only with several. At the owner's request
+  no checks, tests or review ran for this text removal; tests asserting the
+  removed text were updated but not run.
 - **P27 — a condensed record (2026-12-07, the owner's request).** Per-round
   review findings, revisions and check tables were folded into each phase's
   Outcome; the full record is in git history at
@@ -344,7 +385,13 @@ Spec decisions D1–D21 are in the
   kept test at another layer checks, and settings tests that only checked copy
   text, were removed. Main's ADR 0042 (the Linux AppImage) was merged first,
   so this plan's ADR is 0043.
-- P24–P26 and P29 belong to Phases 7 and 8, on the stacked pull request.
+- **P29 — Make a config removed (2026-12-07, the owner's request; revises D22
+  and Q8.5).** **Start server** writes the config in the models folder the
+  owner chose, and **Copy Pocket voices** sits beside it, through the same
+  main-only scan, write and voice copy (P24, P25). **Use a server I run
+  myself** keeps only the address form and the guide link; the guide shows a
+  hand-written config. The setup IPC channels, preload bridge, picked-folder
+  state and start commands are gone.
 
 ## Implementation orientation
 
@@ -354,9 +401,9 @@ Backend under `src/backend/animama/`, frontend under `src/frontend/`:
   `server/audiocpp.py` with `server/routers/` and `server/schemas/`
   `audiocpp.py`; `server/audiocpp_tts_service.py`; `product_http/chat/tts.py`
   (finalized providers); `domain/pocket_speech_text.py`;
-  `resources/audiocpp-families.v1.json`.
-- **Web:** `web/src/ui/settings/audiocpp/`;
-  `web/src/ui/animas/AudiocppVoiceSection.tsx`;
+  `runtime/audiocpp_setup.py`; `resources/audiocpp-families.v1.json`.
+- **Desktop and web:** `desktop/src/main-process/audiocpp/{setup,server}.ts`;
+  `web/src/ui/settings/audiocpp/`; `web/src/ui/animas/AudiocppVoiceSection.tsx`;
   `web/src/hooks/{useTtsPlayback,useFinalizedTtsRuntime}.ts`.
 - **Scripts and tests:** `scripts/models/audiocpp_{families,pocket_voices}.py`;
   `tests/audiocpp_support.py` (fake server);
@@ -516,6 +563,115 @@ Deviation: there is no release-notes file, so the entry and its evidence limits
 (an M5 Mac only) go in the PR description. Checked by a link and anchor check
 and `check_source.py`.
 
+### Phase 7: Make a config from the desktop app
+
+Review tier: high (desktop IPC, writes into a folder the owner picks, a new
+frozen-runtime command). Requirement: D22. Depends on Phases 2–6. Starting
+revision `8c62f2f80`.
+
+Scope: `runtime/audiocpp_setup.py` (P24), run as `animama-runtime
+audiocpp-setup scan|write|voices`, matches each `.gguf` in a picked folder to
+one family and writes `animama-tts.json` atomically: `127.0.0.1`, the first
+free port from 8091 (never 8080), `metal` on macOS or the owner's `cpu`,
+`vulkan` or `cuda`, `lazy_load`, two loaded models, relative paths; it keeps
+an existing config unless replacing and refuses links. Main holds the folder
+(P25). App Settings gains **Make a config** with a copyable start command.
+
+Gate: G2 gains a step: make a config from the G2 models folder, start the
+server with the shown command, and connect.
+
+#### Outcome
+
+2026-12-05, `64809188b`, type fix `c7b3e263b`. Matching uses only the family
+table (7 variant markers, 8 measured file names); a scan of the G2 models
+folder matched six models. Two review rounds. Blockers fixed: PowerShell
+quoting, where a curly apostrophe could break or inject into the copied
+command; start-command help that was wrong on macOS and Linux. Full suite after
+the owner's go-ahead: `make check-test` failed at mypy and passed after the
+type fix, and the frontend, journey and staging steps passed (`web_javascript`
+25,551,524 bytes). For G2, pick a privacy-protected models folder (Documents or
+an external volume). On 2026-12-07 P29 removed the settings step; Start server
+keeps the scan, the config write and the voice copy.
+
+### Phase 8: Start the owner's audio.cpp server from the desktop app (D23)
+
+Review tier: high (a new owned child process, its exposure, desktop IPC, the
+settings flow). Requirement: D23. Depends on Phase 7. Starting revision
+`c7b3e263b`.
+
+#### Owner decisions
+
+Accepted as recommended on 2026-12-07:
+
+- **Q8.1:** the server runs from **Start server** until **Stop server** or
+  quitting Animama, not on demand with an idle stop (whose next reply would
+  wait for a model load, about 20 s for Qwen3-TTS).
+- **Q8.2:** **Start with Animama**, on by default, restarts it at launch if it
+  was running when Animama quit.
+- **Q8.3:** its output goes to a bounded `audiocpp-server.log` in the
+  profile's logs folder (1 MB, one previous file), never `main.log` or the
+  app, as it holds host paths.
+- **Q8.4:** each start gets a fresh random `AUDIOCPP_BEARER_AUTH_TOKEN`; if
+  the server then refuses an unauthenticated `GET /v1/models`, main saves the
+  token for its address in the vault.
+- **Q8.5:** Make a config stays, under **Use a server I run myself**
+  (reversed by P29).
+- **Q8.6:** Homebrew is the guide's macOS route; the live contract test is
+  rerun against 0.9.7, which then joins 0.9.6 as tested.
+
+Scope: the owner picks `audiocpp_server` (found in Homebrew's folders or on
+`PATH`; no search on Windows) and a models folder. **Start server** writes the
+config if there is none (asking before replacing one), starts the server on
+`127.0.0.1`, waits for `/health` and saves its address through the existing
+`PUT /v1/audiocpp/server`. Main (`src/main-process/audiocpp/server.ts`)
+launches it through `spawnService` (inside the Windows guard's kill-on-close
+job), records ownership to find a crash's leftover, stops it with `SIGTERM`
+then `SIGKILL` after 5 s, and never restarts it itself. No IPC request carries
+a path.
+
+#### Security notes
+
+- The exposure D20 avoided is the point of D23: while Animama runs a server
+  without `bearer_auth`, any web page or program on this computer can use it.
+  Mitigations: loopback forced on the command line; never the WebUI, its
+  management or CORS; running only while Animama is open (Q8.1); the token
+  whenever the build honours it (Q8.4). The planned visible warning was later
+  removed (P26); the guide and ADR 0043 explain the exposure.
+- Animama runs only a program the owner picked or Homebrew installed (a
+  regular file not writable by others), never one a request names.
+- A config that enables the WebUI, its management, CORS, an extra listener or
+  a models root is never started (`config_unsafe`).
+- Server error text and output stay out of the renderer and `main.log`.
+
+#### Gates
+
+- **G2 steps:** install with Homebrew; download Qwen3-TTS with
+  `audiocpp_model_manager`; Start server from a fresh profile and give Annie a
+  Qwen voice; quit and relaunch with and without Start with Animama; stop the
+  server mid-reply; check the macOS-blocked path with the release download.
+- **G3:** start and stop on Windows, including the guard and CUDA builds.
+
+#### Recovery
+
+- **Stop server** or quitting Animama ends the server.
+- Deleting the profile's `audiocpp-server.json` forgets the program and folder.
+- The server address and token stay in their current settings, so **Use a
+  server I run myself** still works if the managed start is not wanted.
+
+#### Outcome
+
+2026-12-07, `2b8354ec1`. The server and Make a config use separate folder
+pickers; an always-mounted `DesktopAudiocppServerAddress` saves a running
+server's address however it started; the command line also passes `--backend`
+and an empty `--cors-origins`. Two review rounds. Blockers fixed: a Stop or
+quit during the scan still spawned a server that outlived Animama; a config's
+UI management or CORS survived the forced flags; Start with Animama saved no
+address and could race a leftover for the port. Kept as designed: `running`
+survives a crash, so the next launch retries. The full suite passed on
+`2b8354ec1` once Docker was running (`web_javascript` 25,566,754 bytes).
+Unverified: the contract test against 0.9.7, a real start from the app, and
+Windows (G3).
+
 ## Final integration review
 
 After Phase 6: an independent high-tier review of combined acceptance,
@@ -546,7 +702,7 @@ journeys at `8de63ba90`.
 | Spec acceptance | Evidence | Where |
 |---|---|---|
 | R1: address rules; token only to the server, never logged or in the browser | Backend and desktop vault tests | Phases 2, 4 |
-| R1/R4: settings show the server, models and the no-token warning | Frontend tests; G2 | Phase 4; G2 |
+| R1/R4: settings show the server and its models (the no-token warning was removed by P26) | Frontend tests; G2 | Phase 4; G2 |
 | R2: Pocket through the server, same sound | Server-use tests; G1, then G2 listening | Phases 1, 5; G1, G2 |
 | R2/R7: server stopped before or during a reply; browser finishes; server resumes | Backend and frontend tests; G2 | Phase 5; G2 |
 | R2: new clone through the server, missing voice in the browser | Tests; G2 | Phase 5; G2 |
@@ -558,6 +714,8 @@ journeys at `8de63ba90`.
 | Hosted unchanged | Hosted capability and voice tests | Phases 2–4 |
 | Runtime inventory, notices and size unchanged | Staging audit | Final review |
 | Guidance and docs | Review | Phase 6 |
+| D22 (revised by P29): Start server writes the config; voices copied with checks | Module, CLI, IPC and settings tests; G2 | Phases 7, 8; G2 |
+| D23: Start server runs the owner's server on loopback while Animama is open | Desktop and settings tests; G2; G3 | Phase 8; G2; G3 |
 
 **G2 (owner, the M5):** a desktop build from this branch with an audio.cpp
 server running:
@@ -567,11 +725,12 @@ server running:
 - stop the server mid-reply;
 - an audio.cpp model with a built-in voice and a clone, and the tone on
   Qwen3-TTS 1.7B CustomVoice;
-- the language notice.
+- the language notice;
+- **Start server** (Phase 8): the steps under Phase 8's Gates.
 
 **G3 (owner, Windows PC from source):** run audio.cpp's Windows build as the
 server, set it in Animama, speak Pocket and one other model, and record
-Pocket's speed against browser Pocket.
+Pocket's speed against browser Pocket; then Phase 8's start and stop.
 
 ## Idempotence and recovery
 
@@ -588,6 +747,7 @@ Pocket's speed against browser Pocket.
   replaces only changed files.
 - **Family metadata:** generation is deterministic from the pinned audio.cpp
   tag; `check` fails on drift.
+- **Managed server (Phase 8):** see Phase 8's Recovery.
 
 ## Outcomes & Retrospective
 

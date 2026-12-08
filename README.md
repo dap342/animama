@@ -128,6 +128,7 @@ shows your words as you speak.
 | --- | --- | --- |
 | [ElevenLabs](https://elevenlabs.io) (recommended) | About 20 free minutes a month | The most expressive voices; pick from its [voice library](https://elevenlabs.io/voice-library) |
 | Pocket TTS | Free, built in | Runs on your computer and can clone a voice |
+| [audio.cpp](https://github.com/0xShug0/audio.cpp) | Free, runs on your computer | Many open voice models; you install it and the desktop app starts it. [Setup](docs/backend/operations/local-models.md#run-an-audiocpp-server) |
 
 ## Self-host
 

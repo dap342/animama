@@ -6,6 +6,75 @@
       "transcriptTooLong": "轉錄文字太長。請控制在 8 KB 以內。",
       "unreadable": "此瀏覽器無法讀取該錄音。請使用 WAV、MP3 或 Ogg 檔案。"
     },
+    "config": {
+      "skipped": {
+        "unknown": "已略過（無法辨識）：{{files}}",
+        "ambiguous": "已略過（符合多個模型）：{{files}}",
+        "language": "已略過（名稱中沒有語言的 Pocket 模型）：{{files}}",
+        "link": "已略過（是連結而不是檔案）：{{files}}"
+      },
+      "truncated": "此資料夾中的檔案太多，只搜尋了其中一部分。",
+      "backend": "後端",
+      "backendHelp": "請與你使用的 audio.cpp 版本相符。",
+      "backends": {
+        "cpu": "CPU",
+        "vulkan": "Vulkan",
+        "cuda": "CUDA"
+      },
+      "replaceTitle": "要取代 animama-tts.json 嗎？",
+      "replaceConfirm": "取代",
+      "voices": {
+        "copy": "複製 PocketTTS 語音",
+        "missing_other": "有 {{count}} 個語音尚未在伺服器上。",
+        "different": "與 Animama 的不同，已保留原樣：{{voices}}",
+        "refused": "不是一般檔案，已保留原樣：{{voices}}",
+        "failed": "無法複製：{{voices}}",
+        "replaced": "已取代：{{voices}}",
+        "sourcesFailed": "Animama 無法讀取自己的 PocketTTS 語音，因此沒有複製任何語音。",
+        "replace": "取代不同的檔案…",
+        "replaceTitle": "要取代不同的語音檔案嗎？",
+        "replaceDescription": "embeddings/ 中的這些檔案與 Animama 的不同：{{voices}}。Animama 會以自己的檔案取代它們。"
+      },
+      "errors": {
+        "folder_invalid": "無法開啟該資料夾。",
+        "no_models": "Animama 無法辨識此資料夾中的任何模型。",
+        "config_refused": "此資料夾中的 animama-tts.json 不是一般檔案，因此 Animama 保留了原樣。",
+        "config_write_failed": "無法在此資料夾中寫入 animama-tts.json。",
+        "no_free_port": "找不到可供伺服器使用的空閒連接埠。",
+        "no_pocket_model": "此資料夾中沒有 Pocket 模型。",
+        "embeddings_refused": "Pocket 模型旁的 embeddings 資料夾不是一般資料夾，因此 Animama 保留了原樣。",
+        "embeddings_write_failed": "無法寫入 embeddings 資料夾。"
+      }
+    },
+    "runner": {
+      "title": "執行 audio.cpp",
+      "program": "audio.cpp",
+      "programMissing": "找不到。請用 Homebrew（brew install audio-cpp）安裝，或選擇包含 audiocpp_server 的資料夾。",
+      "homebrew": "{{folder}}（Homebrew）",
+      "models": "模型資料夾",
+      "modelsMissing": "尚未選擇。請用 audio.cpp 的模型管理工具取得模型，然後選擇其資料夾。",
+      "choose": "選擇…",
+      "start": "啟動伺服器",
+      "stop": "停止伺服器",
+      "starting": "正在啟動… 第一次回覆會等待模型載入。",
+      "running": "Animama 開啟期間在連接埠 {{port}} 上執行。",
+      "stopped": "未執行。",
+      "autostart": "隨 Animama 啟動",
+      "selfRun": "使用我自己執行的伺服器",
+      "replaceDescription": "此資料夾中的 animama-tts.json 指定了其他模型，或開啟了 Animama 不會啟動的設定。Animama 會以適用於此處所列模型的設定檔取代它。",
+      "failed": {
+        "audiocpp_program_missing": "找不到 audiocpp_server。請安裝 audio.cpp 或選擇其資料夾。",
+        "audiocpp_program_invalid": "該資料夾中沒有 Animama 可以執行的 audiocpp_server。",
+        "audiocpp_program_blocked": "macOS 封鎖了 audiocpp_server。請在「系統設定 → 隱私權與安全性」中允許它，然後重新啟動。",
+        "audiocpp_models_missing": "請先選擇模型資料夾。",
+        "port_in_use": "另一個程式佔用了伺服器的連接埠。再次啟動會使用其他連接埠。",
+        "server_exited": "伺服器已停止。其記錄檔 audiocpp-server.log 在 Animama 的記錄檔資料夾中。",
+        "health_timeout": "伺服器在一分鐘內沒有回應。",
+        "generic": "伺服器無法啟動。",
+        "config_unsafe": "此資料夾中的 animama-tts.json 開啟了 audio.cpp 的網頁介面、模型管理或跨站存取，因此 Animama 沒有啟動它。從這裡啟動伺服器即可取代設定檔。",
+        "audiocpp_token_not_stored": "伺服器需要權杖，但 Animama 無法儲存它。請重新啟動。"
+      }
+    },
     "models": {
       "choosePerAnima": "請在每個 Anima 的「語音」區段為其選擇模型和語音。",
       "empty": "該伺服器沒有文字轉語音模型。請在其設定中新增一個。",
@@ -25,23 +94,19 @@
     "pocket": {
       "choose": "選擇模型",
       "model": "PocketTTS 模型",
-      "saved": "已儲存 PocketTTS 模型。",
-      "speaksWith": "PocketTTS 透過此伺服器上的 {{model}} 說話。",
-      "title": "PocketTTS",
-      "voices": "請在伺服器上安裝 Animama 的 PocketTTS 語音，讓聲音聽起來一樣。伺服器上沒有的語音會在瀏覽器中說話。"
+      "saved": "已儲存 PocketTTS 模型。"
     },
     "server": {
       "address": "伺服器位址",
       "addressHelp": "這台電腦上的 audio.cpp 伺服器：localhost 或回送位址，在 Docker 中則使用 host.docker.internal。",
       "connected": "已連線。",
       "connectedVersion": "已連線到 audio.cpp {{version}}。",
-      "description": "Animama 可以使用你在這台電腦上執行的 audio.cpp 伺服器說話。它不會啟動或下載伺服器。",
+      "description": "Animama 可以使用這台電腦上的 audio.cpp 說話。它不會下載 audio.cpp 或其模型。",
       "forget": "移除伺服器",
       "forgotten": "已移除 audio.cpp 伺服器。",
       "guide": "執行方法",
       "loadFailed": "無法載入 audio.cpp 設定。",
       "notAnswering": "伺服器沒有回應。",
-      "noTokenWarning": "此伺服器不要求權杖，因此這台電腦上的任何程式或網頁都可以使用它。指南中說明了如何要求權杖。",
       "opensInBrowser": "（在瀏覽器中開啟）",
       "saved": "已儲存 audio.cpp 伺服器。"
     },

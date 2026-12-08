@@ -84,9 +84,9 @@ Exclude:
   vault on desktop and in the server environment on self-host, never in the
   database, and never sent to the browser or logged.
 - The settings show whether the server is reachable, its audio.cpp version and
-  its text-to-speech models. They warn that a server without a token can be
-  used by any website open in the browser while it runs, and link to the
-  guidance.
+  its text-to-speech models, and link to the guidance, which explains that a
+  server without a token can be used by any website open in the browser while
+  it runs.
 - Only the backend connects to the server. The browser never does.
 - With no server set, the audio.cpp provider is not offered and Pocket runs in
   the browser, as today.
@@ -179,7 +179,10 @@ Exclude:
     token, which needs a build with server frontends, since upstream releases
     and the documented Docker images do not include it;
   - adding models with audio.cpp's own tools and restarting the server;
-  - installing Animama's Pocket voices on the server with a provided command.
+  - installing Animama's Pocket voices on the server with a provided command;
+  - on the desktop app, Start server making the config and Copy Pocket voices
+    installing the voices (D22, D23), with the hand-written config and the
+    command as the fallback.
 
 ## Constraints
 
@@ -189,8 +192,8 @@ Exclude:
   sizes and durations are bounded, and malformed audio fails the reply's
   speech only.
 - **Exposure is the owner's choice:** a server without a token is open to web
-  pages while it runs. Animama warns but does not refuse it, since the owner
-  chose to run it.
+  pages while it runs. Animama does not refuse it, since the owner chose to
+  run it; the guidance explains the exposure.
 - **No change to what ships:** the desktop runtime's native components,
   licence inventory, notices and size stay unchanged. No new dependency is
   expected; the backend already has `httpx`.
@@ -288,6 +291,31 @@ Agreed (owner):
 - **D21 (2026-11-28, with D20):** an optional access token for the owner's
   server, sent as a bearer token, for servers protected with audio.cpp's
   `bearer_auth` module.
+- **D22 (2026-12-05):** on the desktop app, Animama can make the server's
+  config. The owner picks their audio.cpp models folder with the system's
+  folder picker; Animama matches its `.gguf` files to the family table, writes
+  `animama-tts.json` there with loopback-only settings, and can copy
+  Animama's Pocket voices into `embeddings/` beside a Pocket model. It writes
+  nothing else in that folder, and replaces an existing config or a different
+  voice file only after asking. It still never starts, builds or downloads
+  audio.cpp or its models (D20). Self-hosted installations keep the guide and
+  the voice command. audio.cpp cannot take a finished Pocket voice inline (only
+  a preset in `embeddings/`, a host path, or clone audio), so the copy stays
+  necessary. Revised 2026-12-07 (plan P29): the separate Make a config step
+  was removed. Start server (D23) writes the config in the models folder the
+  owner chose, Copy Pocket voices sits beside it, and an owner who runs the
+  server themselves writes the config by hand from the guide.
+- **D23 (2026-12-07, revises D20 for the desktop app):** the desktop app can
+  start and stop the audio.cpp server the owner installed. The owner picks
+  their `audiocpp_server` (found automatically when Homebrew installed it) and
+  their models folder, and one **Start server** writes the config if there is
+  none, starts the server on `127.0.0.1` and saves its address. Animama still
+  never bundles, builds or downloads audio.cpp or its models. Owner-run servers
+  and self-hosted installations keep the address form. While Animama runs a
+  server, the server's lack of access control is Animama's exposure, so the
+  server runs only while Animama is open. Phase 8 of the plan carries the
+  details still open (start on demand or with the app, the token, the server's
+  log).
 
 Open, to settle in planning or a bounded research task:
 
