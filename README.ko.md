@@ -17,11 +17,11 @@
 <p align="center">
   <b>새 소식</b>
   <br>
-  2026년 12월 8일 · <a href="docs/backend/operations/local-models.md#run-an-audiocpp-server">audio.cpp</a>로 내 컴퓨터에서 오픈 음성 모델을 사용할 수 있습니다 (지금은 소스에서, 다음 릴리스에 포함)
+  12/08/26 · <a href="docs/backend/operations/local-models.md#run-an-audiocpp-server">audio.cpp</a> TTS 연동 추가
   <br>
-  2026년 11월 28일 · <a href="https://github.com/raymond-van/animama/releases/tag/v0.1.7">Animama 0.1.7</a>: ChatGPT 플랜으로 로그인, Anima에게 이미지 보내기, 제스처 생성, Windows 10 지원 등
+  11/28/26 · <a href="https://github.com/raymond-van/animama/releases/tag/v0.1.7">Animama 0.1.7</a> 출시: ChatGPT 로그인, 이미지 입력, 제스처 생성 등
   <br>
-  2026년 11월 18일 · Animama를 정식 출시하고 오픈소스로 공개했습니다
+  11/18/26 · Animama를 정식 출시하고 오픈소스로 공개했습니다
 </p>
 
 # Animama

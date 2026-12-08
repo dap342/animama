@@ -17,11 +17,11 @@
 <p align="center">
   <b>最新动态</b>
   <br>
-  2026年12月8日 · 通过 <a href="docs/backend/operations/local-models.md#run-an-audiocpp-server">audio.cpp</a> 在你自己的电脑上使用开源语音模型（目前需从源码构建，将随下一个版本发布）
+  12/08/26 · 新增 <a href="docs/backend/operations/local-models.md#run-an-audiocpp-server">audio.cpp</a> TTS 集成
   <br>
-  2026年11月28日 · <a href="https://github.com/raymond-van/animama/releases/tag/v0.1.7">Animama 0.1.7</a>：使用 ChatGPT 套餐登录、给 Anima 发送图片、生成动作、支持 Windows 10 等
+  11/28/26 · <a href="https://github.com/raymond-van/animama/releases/tag/v0.1.7">Animama 0.1.7</a> 发布：ChatGPT 登录、图片输入、动作生成等
   <br>
-  2026年11月18日 · Animama 正式发布并开源
+  11/18/26 · Animama 正式发布并开源
 </p>
 
 # Animama
