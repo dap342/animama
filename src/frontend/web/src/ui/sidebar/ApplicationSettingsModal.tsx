@@ -32,6 +32,7 @@ import {
   SUPPORTED_LOCALES,
 } from "@animama/runtime-contracts/locale";
 import { SafetySettingsSection } from "@/ui/settings/SafetySettingsSection";
+import { AudiocppServerSettings } from "@/ui/settings/audiocpp/AudiocppServerSettings";
 import { WebSearchSettings } from "@/ui/settings/web-search/WebSearchSettings";
 
 import {
@@ -120,6 +121,7 @@ import {
 import {
   getTtsProviderOptions,
   resolvePreferredTtsProvider,
+  ttsProviderOffers,
   toTtsProvider,
   type TtsProvider,
 } from "@/lib/speech/tts-provider";
@@ -859,7 +861,7 @@ export function ApplicationSettingsModal({
         const resolvedTts = resolvePreferredTtsProvider({
           savedProvider: initialSavedTtsProvider,
           platform,
-          offers: { gemini: capabilities.gemini_tts != null },
+          offers: ttsProviderOffers(capabilities),
         });
 
         if (cancelled) return;
@@ -947,10 +949,11 @@ export function ApplicationSettingsModal({
     getSttProviderOptions(parakeetAvailable, platform, offlineRoute.engine),
     offlineRoute.engine,
   );
-  const geminiTtsOffered = runtimeCapabilities.data?.gemini_tts != null;
-  const ttsProviderOptions = getTtsProviderOptions(platform, {
-    gemini: geminiTtsOffered,
-  });
+  // audio.cpp is listed before its server is set, since that is where it is set.
+  const ttsProviderOptions = getTtsProviderOptions(
+    platform,
+    ttsProviderOffers(runtimeCapabilities.data),
+  );
 
   const selectedSttOption = getSttSettingsSelection(
     selectedSttProvider,
@@ -1717,6 +1720,8 @@ export function ApplicationSettingsModal({
         "pocket",
         "elevenlabs",
         "gemini",
+        "audio.cpp",
+        "audiocpp",
         "voice",
       ],
       render: () => (
@@ -1779,6 +1784,9 @@ export function ApplicationSettingsModal({
                     description={t("voice.tts.elevenLabs.key.description")}
                     className={cn(FLAT_SETTINGS_PANEL_CLASS_NAME, "py-3")}
                   />
+                ) : null}
+                {option.id === "audiocpp" ? (
+                  <AudiocppServerSettings disabled={isBusy || !ttsEnabled} />
                 ) : null}
                 {option.id === "gemini" ? (
                   <>
